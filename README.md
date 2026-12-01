@@ -35,3 +35,18 @@
 - 交互：信息卡新增分区/坐标/序号与「上一处/下一处」；底部镜头预设栏（全景/蓝方基地/河道/主宰坑/红方基地）；自动观光每 9 秒播报途经地名
 - 性能：沿用 v2.0 的设备分级 + FPS 自适应；最低档自动关闭河面高光与落叶，先保安卓稳定性
 - 详细变更见 CHANGELOG.md
+
+## V4.0 模块化结构（remake/v4.0 分支）
+
+原单文件业务逻辑已拆分为模块（经典脚本、全局作用域按序加载，行为与拆分前一致）：
+
+- `src/core/` Engine（引导/主循环/自适应）、Renderer（渲染器/纹理/材质）、SceneManager（场景/相机）
+- `src/world/` Terrain（高度场）、Roads（兵线/道路/小兵）、River（河道）、Forest（植被）
+- `src/buildings/` Towers、Bases（坑位/大门/营地）、Crystals（水晶/AO/动画注册表）
+- `src/effects/` Lighting、Particles、Weather（天空/雾）
+- `src/interaction/` Camera（飞行/观光）、Controls（输入/暂停/恢复）、LocationManager（地点/标记/聚焦）
+- `src/ui/` MapPanel（小地图）、LocationPanel（地点列表/信息卡）
+- `assets/` 预留资源目录（当前纹理与模型均为程序生成，见各目录 README）
+
+`index.html` 只保留 HUD、样式、内联 Three.js 库与模块加载顺序。GitHub Pages 部署方式不变。
+拆分同时修复了一个既有变量名冲突：地点数据里的塔名数组 `TIER` 曾覆盖设备档位变量，导致低档设备的草簇/落叶数量与运行时阴影规格判断失效，现改名为 `TIER_CN`。
