@@ -253,13 +253,21 @@
       renderer.shadowMap.enabled = shadowLevel > 0;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.12;
+      renderer.toneMappingExposure = 1.15;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       container.appendChild(renderer.domElement);
 
       var scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x8fb6da);
-      scene.fog = new THREE.Fog(0x8fb6da, 320, 620);
+      /* 天空竖向渐变（v3.0）：顶部深蓝到地平线浅蓝 */
+      var skyC = document.createElement('canvas'); skyC.width = 4; skyC.height = 512;
+      var skyX = skyC.getContext('2d');
+      var skyG = skyX.createLinearGradient(0, 0, 0, 512);
+      skyG.addColorStop(0, '#5f97cc'); skyG.addColorStop(0.55, '#8fb6da'); skyG.addColorStop(1, '#cfdff0');
+      skyX.fillStyle = skyG; skyX.fillRect(0, 0, 4, 512);
+      var skyTex = new THREE.CanvasTexture(skyC);
+      skyTex.colorSpace = THREE.SRGBColorSpace;
+      scene.background = skyTex;
+      scene.fog = new THREE.Fog(0xa8c6e2, 320, 620);
 
       var camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.5, 1200);
       var HOME_POS = new THREE.Vector3(-8, 168, 208);
@@ -276,9 +284,9 @@
       controls.update();
 
       /* ================= 灯光 ================= */
-      var hemi = new THREE.HemisphereLight(0xcfe5ff, 0x39543a, 0.85);
+      var hemi = new THREE.HemisphereLight(0xcfe5ff, 0x39543a, 0.95);
       scene.add(hemi);
-      var sun = new THREE.DirectionalLight(0xffe9c4, 2.0);
+      var sun = new THREE.DirectionalLight(0xffe9c4, 2.1);
       sun.position.set(-90, 150, 70);
       sun.castShadow = true;
       sun.shadow.mapSize.set(TIER === 'high' ? 2048 : (shadowLevel === 1 ? 512 : 1024), TIER === 'high' ? 2048 : (shadowLevel === 1 ? 512 : 1024));
@@ -319,15 +327,50 @@
         var m = new THREE.MeshStandardMaterial(Object.assign({ color: color, roughness: rough, metalness: metal || 0, flatShading: true }, extra || {}));
         return m;
       }
+      /* 程序纹理（v3.0）：近白噪点/石板纹，乘在原材质色上加细节，零外部资源 */
+      var _tseed = 424243;
+      function trand(){ _tseed = (_tseed * 1664525 + 1013904223) >>> 0; return _tseed / 4294967296; }
+      function noiseTex(rep, contrast, size){
+        size = size || 128;
+        var c = document.createElement('canvas'); c.width = c.height = size;
+        var x = c.getContext('2d');
+        x.fillStyle = 'rgb(236,236,236)'; x.fillRect(0, 0, size, size);
+        for (var i = 0; i < 2600; i++) {
+          var v = 236 + Math.floor((trand() - 0.5) * contrast);
+          x.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')';
+          x.fillRect(trand() * size, trand() * size, 1 + trand() * 2, 1 + trand() * 2);
+        }
+        var t = new THREE.CanvasTexture(c);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep);
+        t.colorSpace = THREE.SRGBColorSpace;
+        return t;
+      }
+      function slabTex(){
+        var s = 128, c = document.createElement('canvas'); c.width = c.height = s;
+        var x = c.getContext('2d');
+        x.fillStyle = 'rgb(238,238,238)'; x.fillRect(0, 0, s, s);
+        for (var i = 0; i < 1500; i++) {
+          var v = 225 + Math.floor(trand() * 30);
+          x.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')';
+          x.fillRect(trand() * s, trand() * s, 2, 2);
+        }
+        x.strokeStyle = 'rgba(90,80,60,0.55)'; x.lineWidth = 3;
+        x.strokeRect(0, 0, s, s);
+        x.beginPath(); x.moveTo(s / 2, 0); x.lineTo(s / 2, s); x.stroke();
+        var t = new THREE.CanvasTexture(c);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 1);
+        t.colorSpace = THREE.SRGBColorSpace;
+        return t;
+      }
       var MAT = {
-        grass: std(0x4d7f3c, 1, 0),
+        grass: std(0x4d7f3c, 1, 0, { map: noiseTex(30, 46) }),
         grassDark: std(0x3a6630, 1, 0),
-        jungle: std(0x406f34, 1, 0),
-        lane: std(0xb5a37f, 0.95, 0),
+        jungle: std(0x406f34, 1, 0, { map: noiseTex(9, 60) }),
+        lane: std(0xb5a37f, 0.95, 0, { map: slabTex() }),
         laneEdge: std(0x8f7f5e, 0.95, 0),
-        stone: std(0x8d929c, 0.9, 0.05),
-        stoneDark: std(0x646a75, 0.9, 0.05),
-        rock: std(0x77716a, 1, 0),
+        stone: std(0x8d929c, 0.9, 0.05, { map: noiseTex(2, 34) }),
+        stoneDark: std(0x646a75, 0.9, 0.05, { map: noiseTex(2, 30) }),
+        rock: std(0x77716a, 1, 0, { map: noiseTex(1, 52) }),
         trunk: std(0x6b4a2f, 1, 0),
         leaf: std(0x2f6b2f, 1, 0),
         leaf2: std(0x3d7d35, 1, 0),
@@ -490,6 +533,25 @@
         world.add(bank);
       });
 
+      /* 环境遮蔽贴地影（v3.0）：径向渐变暗盘假 AO，几乎零成本 */
+      var aoTex = (function(){
+        var c = document.createElement('canvas'); c.width = c.height = 128;
+        var x = c.getContext('2d');
+        var g = x.createRadialGradient(64, 64, 6, 64, 64, 62);
+        g.addColorStop(0, 'rgba(10,18,8,0.5)'); g.addColorStop(0.7, 'rgba(10,18,8,0.28)'); g.addColorStop(1, 'rgba(10,18,8,0)');
+        x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+        return new THREE.CanvasTexture(c);
+      })();
+      function addAO(parent, r, y){
+        var m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2),
+          new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, depthWrite: false }));
+        m.rotation.x = -Math.PI / 2;
+        m.position.y = y || 0.07;
+        m.renderOrder = 1;
+        parent.add(m);
+        return m;
+      }
+
       /* ================= 建筑：水晶 / 防御塔 ================= */
       var animCrystals = [];
       var animIdles = []; /* v2.0：魔像/石像待机浮动 */
@@ -498,6 +560,7 @@
         var isBlue = team === 'blue';
         var plat = new THREE.Mesh(new THREE.CylinderGeometry(15, 17, 1.6, 8), MAT.stone);
         plat.position.y = 0.8; plat.receiveShadow = true; plat.castShadow = true; g.add(plat);
+        addAO(g, 19, 0.09);
         var ringM = new THREE.Mesh(new THREE.TorusGeometry(13.4, 0.55, 8, 40), isBlue ? MAT.blueGlow : MAT.redGlow);
         ringM.rotation.x = Math.PI / 2; ringM.position.y = 1.7; g.add(ringM);
         var ped = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 5.2, 4.6, 6), MAT.stoneDark);
@@ -523,6 +586,7 @@
         var isBlue = team === 'blue';
         var base = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 5.6, 1.4, 8), MAT.stoneDark);
         base.position.y = 0.7; base.castShadow = true; base.receiveShadow = true; g.add(base);
+        addAO(g, 9, 0.09);
         var shaft = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 3.6, 10.5, 8), MAT.stone);
         shaft.position.y = 6.6; shaft.castShadow = true; g.add(shaft);
         var band = new THREE.Mesh(new THREE.TorusGeometry(3.05, 0.42, 6, 12), MAT.gold);
@@ -606,6 +670,7 @@
         var g = new THREE.Group();
         var floor = new THREE.Mesh(new THREE.CircleGeometry(12.5, 9), std(0x54482e, 1, 0));
         floor.rotation.x = -Math.PI / 2; floor.position.y = 0.14; floor.receiveShadow = true; g.add(floor);
+        addAO(g, 15, 0.2);
         for (var i = 0; i < 9; i++) {
           var a = (i / 9) * Math.PI * 2;
           var rockM = new THREE.Mesh(new THREE.DodecahedronGeometry(2 + (i % 3) * 0.7), MAT.rock);
@@ -645,6 +710,7 @@
         var g = new THREE.Group();
         var floor = new THREE.Mesh(new THREE.CircleGeometry(8.6, 8), MAT.grassDark);
         floor.rotation.x = -Math.PI / 2; floor.position.y = 0.12; floor.receiveShadow = true; g.add(floor);
+        addAO(g, 11, 0.18);
         var golem = new THREE.Group();
         var bodyMat = std(0x7d8894, 0.9, 0.05);
         var torso = new THREE.Mesh(new THREE.BoxGeometry(4.4, 4.6, 3.4), bodyMat);
