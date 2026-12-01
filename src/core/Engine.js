@@ -6,7 +6,7 @@
       window.addEventListener('error', function(e){ showErr(e.message || '未知错误'); });
       window.addEventListener('unhandledrejection', function(e){ showErr('异步错误：' + (e.reason && e.reason.message || e.reason)); });
 
-      if (!window.THREE) { showErr('Three.js 未能加载。'); return; }
+      if (!window.THREE) { showErr('Three.js 未能加载。'); throw new Error('Three.js missing'); } /* 模块化：顶层不能用 return，改抛错 */
 
       var REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -190,4 +190,4 @@
           showErr(err && err.message || String(err));
         }
       }
-      animate();
+      /* 启动调用已移至 index.html 引导脚本（全部模块加载完毕后执行） */
