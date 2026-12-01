@@ -154,6 +154,17 @@
         background: rgba(8,14,20,.72); color: #e8f1fa; font-size: 14px; letter-spacing: .2em;
       }
 
+      #infoMeta{ margin: 6px 0 0; font-size: 11.5px; color: var(--gold); letter-spacing: .06em; }
+      #infoNav{ display: none; gap: 8px; margin-top: 10px; }
+      #infoCard.show #infoNav{ display: flex; }
+      #viewBar{
+        position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+        display: flex; gap: 8px; z-index: 20; white-space: nowrap;
+      }
+      @media (max-width: 760px){
+        #viewBar{ bottom: auto; top: calc(104px + env(safe-area-inset-top)); }
+      }
+
       @media (max-width: 760px){
         #titlePlate{ max-width: 62vw; }
         #titlePlate h1{ font-size: 16px; }
@@ -177,7 +188,7 @@
 
     <div class="hud plate" id="titlePlate">
       <h1>王者峡谷 <span class="accent">3D 交互版</span></h1>
-      <p>原创低多边形峡谷 · 三路 · 河道 · 野区 · v2.0</p>
+      <p>原创低多边形峡谷 · 三路 · 河道 · 野区 · v3.0</p>
     </div>
 
     <div class="hud" id="topBar">
@@ -192,6 +203,14 @@
       </button>
     </div>
 
+    <div class="hud" id="viewBar">
+      <button class="hbtn" data-view="home">全景</button>
+      <button class="hbtn" data-view="blue">蓝方基地</button>
+      <button class="hbtn" data-view="river">河道</button>
+      <button class="hbtn" data-view="pit">主宰坑</button>
+      <button class="hbtn" data-view="red">红方基地</button>
+    </div>
+
     <div class="hud plate" id="locPanel">
       <header><span>峡谷导航</span><span>点选直达</span></header>
       <div id="locList"></div>
@@ -201,6 +220,11 @@
       <span class="tag" id="infoTag">峡谷向导</span>
       <h2 id="infoName">点一处发光标记</h2>
       <p id="infoDesc">点击峡谷里的发光标记、右侧地点列表或小地图上的圆点，镜头会飞过去并介绍那里。拖动旋转、滚轮或双指缩放平移；空闲几秒后，自动观光会带你继续逛。</p>
+      <p id="infoMeta"></p>
+      <div id="infoNav">
+        <button class="hbtn" id="infoPrev">← 上一处</button>
+        <button class="hbtn" id="infoNext">下一处 →</button>
+      </div>
       <button id="infoClose" aria-label="关闭地点卡片">✕</button>
     </div>
 
@@ -220,7 +244,7 @@
     <script>
     function main(){
       'use strict';
-      var APP_VERSION = '2.0.0';
+      var APP_VERSION = '3.0.0';
       console.log('王者峡谷 3D 交互版 v' + APP_VERSION);
       var errBox = document.getElementById('errBox');
       function showErr(msg){ errBox.style.display = 'block'; errBox.textContent = '出现问题：' + msg; }
@@ -320,6 +344,9 @@
           }
         }
         if (typeof points !== 'undefined' && points) points.visible = !(prIdx === 0 && shadowLevel === 0);
+        var eco = prIdx === 0 && shadowLevel === 0; /* 最低档：关河面高光与落叶，先保稳定 */
+        if (typeof riverSpark !== 'undefined' && riverSpark) riverSpark.visible = !eco;
+        if (typeof leaves !== 'undefined' && leaves) leaves.visible = !eco;
       }
 
       /* ================= 材质 ================= */
@@ -1082,6 +1109,7 @@
         infoTag.className = 'tag' + (l.team ? ' ' + l.team : '');
         infoName.textContent = l.name;
         infoDesc.textContent = l.desc;
+        if (infoMeta) infoMeta.textContent = '分区：' + l.tag + ' · 坐标 x ' + l.pos.x + ' / z ' + l.pos.y + ' · 第 ' + (LOCATIONS.indexOf(l) + 1) + ' / ' + LOCATIONS.length + ' 处';
         infoCard.classList.add('show');
         var target = new THREE.Vector3(l.pos.x, l.focusY || 4, l.pos.y);
         var dir = target.clone().setY(0);
@@ -1100,6 +1128,35 @@
         lastInteract = performance.now();
         flyTo(HOME_POS, HOME_TGT, REDUCED ? 500 : 1400);
       }
+      /* 镜头预设（v3.0） */
+      document.querySelectorAll('#viewBar [data-view]').forEach(function(b){
+        b.addEventListener('click', function(){
+          markInteract();
+          var v = b.dataset.view;
+          if (v === 'home') resetView();
+          else if (v === 'blue') focusLocation(locById['blue-crystal']);
+          else if (v === 'red') focusLocation(locById['red-crystal']);
+          else if (v === 'pit') focusLocation(locById['pit-zhuzai']);
+          else if (v === 'river') {
+            selectedId = null;
+            document.querySelectorAll('.loc-btn').forEach(function(bb){ bb.classList.remove('active'); });
+            flyTo(new THREE.Vector3(56, 36, 56), new THREE.Vector3(-6, 2, -6), REDUCED ? 500 : 1500);
+          }
+        });
+      });
+      /* 信息卡：分区坐标 + 上一处 / 下一处（v3.0） */
+      var infoMeta = document.getElementById('infoMeta');
+      function stepLocation(dir){
+        var idx = 0, i;
+        if (selectedId) {
+          for (i = 0; i < LOCATIONS.length; i++) { if (LOCATIONS[i].id === selectedId) { idx = i; break; } }
+          idx = (idx + dir + LOCATIONS.length) % LOCATIONS.length;
+        }
+        markInteract();
+        focusLocation(LOCATIONS[idx]);
+      }
+      document.getElementById('infoPrev').addEventListener('click', function(){ stepLocation(-1); });
+      document.getElementById('infoNext').addEventListener('click', function(){ stepLocation(1); });
       resetBtn.addEventListener('click', function(){ markInteract(); resetView(); });
       tourBtn.addEventListener('click', function(){
         tourEnabled = !tourEnabled;
@@ -1221,6 +1278,7 @@
         new THREE.Vector3(-66, 4, 44)
       ], true, 'catmullrom', 0.6);
       var tourT = 0;
+      var tourNoteT = 0, tourNoteIdx = 0; /* v3.0：观光地名播报计时 */
       var smoothPos = new THREE.Vector3(), smoothLook = new THREE.Vector3();
       var tourBlend = 0;
 
@@ -1228,6 +1286,8 @@
         touring = true;
         controls.enabled = false;
         tourToast.classList.add('show');
+        tourToast.textContent = '自动观光中 · 触摸画面可随时接管';
+        tourNoteT = 0;
         /* 从当前机位平滑接入路径：记录接入起点 */
         var p = tourPath.getPoint(tourT);
         smoothPos.copy(camera.position);
@@ -1303,6 +1363,12 @@
           if (!fly && tourEnabled && !touring && now - lastInteract > 6000) startTour(now);
           if (touring && !fly) {
             tourT = (tourT + dt * 0.0115) % 1;
+            tourNoteT += dt;
+            if (tourNoteT > 9) {
+              tourNoteT = 0;
+              tourNoteIdx = (tourNoteIdx + 1) % LOCATIONS.length;
+              tourToast.textContent = '自动观光中 · ' + LOCATIONS[tourNoteIdx].name + ' · 触摸画面可随时接管';
+            }
             var tp = tourPath.getPoint(tourT);
             var tl = tourLook.getPoint(tourT);
             tourBlend = Math.min(1, tourBlend + dt * 0.45);
