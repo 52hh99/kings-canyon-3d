@@ -522,6 +522,24 @@
       river.position.y = 0.09;
       river.receiveShadow = true;
       world.add(river);
+      /* 河面高光层（v3.0）：闪点纹理，与主河面反向流动 */
+      var sparkC = document.createElement('canvas'); sparkC.width = 256; sparkC.height = 64;
+      var sctx = sparkC.getContext('2d');
+      sctx.clearRect(0, 0, 256, 64);
+      sctx.fillStyle = 'rgba(255,255,255,0.85)';
+      for (var si2 = 0; si2 < 90; si2++) { sctx.fillRect(Math.random() * 256, Math.random() * 64, 3 + Math.random() * 9, 1.4); }
+      var riverSparkTex = new THREE.CanvasTexture(sparkC);
+      riverSparkTex.wrapS = riverSparkTex.wrapT = THREE.RepeatWrapping;
+      riverSparkTex.repeat.set(9, 1);
+      var riverSpark = new THREE.Mesh(
+        new THREE.PlaneGeometry(riverLen, 20),
+        new THREE.MeshBasicMaterial({ map: riverSparkTex, transparent: true, opacity: 0.33, depthWrite: false, blending: THREE.AdditiveBlending })
+      );
+      riverSpark.rotation.x = -Math.PI / 2;
+      riverSpark.rotation.z = -Math.PI / 4;
+      riverSpark.position.y = 0.16;
+      riverSpark.renderOrder = 2;
+      world.add(riverSpark);
       /* 河岸 */
       [-11.8, 11.8].forEach(function(off){
         var bank = new THREE.Mesh(new THREE.BoxGeometry(riverLen, 1.1, 1.6), MAT.stone);
@@ -555,6 +573,9 @@
       /* ================= 建筑：水晶 / 防御塔 ================= */
       var animCrystals = [];
       var animIdles = []; /* v2.0：魔像/石像待机浮动 */
+      var animSpin = [];  /* v3.0：旋转件（水晶符文环） */
+      var animFlags = []; /* v3.0：塔顶旗帜 */
+      var animSways = []; /* v3.0：草丛轻摆 */
       function buildCrystal(team, pos2){
         var g = new THREE.Group();
         var isBlue = team === 'blue';
@@ -563,6 +584,7 @@
         addAO(g, 19, 0.09);
         var ringM = new THREE.Mesh(new THREE.TorusGeometry(13.4, 0.55, 8, 40), isBlue ? MAT.blueGlow : MAT.redGlow);
         ringM.rotation.x = Math.PI / 2; ringM.position.y = 1.7; g.add(ringM);
+        animSpin.push({ mesh: ringM, speed: 0.4 });
         var ped = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 5.2, 4.6, 6), MAT.stoneDark);
         ped.position.y = 3.8; ped.castShadow = true; g.add(ped);
         var cry = new THREE.Mesh(new THREE.OctahedronGeometry(4.6), isBlue ? MAT.blueGlow : MAT.redGlow);
@@ -602,6 +624,12 @@
         var orb = new THREE.Mesh(new THREE.OctahedronGeometry(1.9), isBlue ? MAT.blueGlow : MAT.redGlow);
         orb.position.y = 15.6; orb.castShadow = true; g.add(orb);
         animCrystals.push({ mesh: orb, baseY: 15.6, phase: Math.random() * 6 });
+        var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 4.6, 5), MAT.stoneDark);
+        pole.position.set(3.4, 16.4, 0); g.add(pole);
+        var flag = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 1.9),
+          new THREE.MeshStandardMaterial({ color: isBlue ? 0x2f6fd0 : 0xc23b31, roughness: 0.9, side: THREE.DoubleSide }));
+        flag.position.set(5.05, 17.6, 0); g.add(flag);
+        animFlags.push({ mesh: flag, phase: Math.random() * 6 });
         g.position.set(pos2.x, 0, pos2.y);
         world.add(g);
         return g;
@@ -726,6 +754,13 @@
         var gem = new THREE.Mesh(new THREE.OctahedronGeometry(1.35), b.kind === 'blue' ? MAT.blueGlow : MAT.redGlow);
         gem.position.y = 10.6; golem.add(gem);
         animCrystals.push({ mesh: gem, baseY: 10.6, phase: Math.random() * 6 });
+        [-4.6, 4.6].forEach(function(off){
+          var mini = new THREE.Mesh(new THREE.OctahedronGeometry(0.85), b.kind === 'blue' ? MAT.blueGlow : MAT.redGlow);
+          mini.scale.y = 1.5;
+          mini.position.set(off, 1.6, 3.6);
+          g.add(mini);
+          animCrystals.push({ mesh: mini, baseY: 1.6, phase: Math.random() * 6 });
+        });
         animIdles.push({ g: golem, baseY: 0, phase: Math.random() * 6, amp: 0.1, sway: 0.03 });
         g.add(golem);
         g.position.set(b.pos.x, 0, b.pos.y);
@@ -855,6 +890,7 @@
           cluster.add(cone);
         }
         cluster.position.set(p[0], 0, p[1]);
+        animSways.push({ g: cluster, phase: bi * 1.3 });
         world.add(cluster);
       });
 
@@ -972,6 +1008,27 @@
       pGeo.setAttribute('position', new THREE.BufferAttribute(pArr, 3));
       var points = new THREE.Points(pGeo, new THREE.PointsMaterial({ map: glowTex, color: 0xffe9a8, size: 2.4, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
       scene.add(points);
+
+      /* 阳光辉光（v3.0）：朝太阳方向的大号柔光精灵 */
+      var sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xfff2c8, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+      sunSprite.position.set(-300, 470, 230);
+      sunSprite.scale.setScalar(380);
+      scene.add(sunSprite);
+
+      /* 飘落叶（v3.0）：少量顶点粒子，低档减半 */
+      var LEAF_N = TIER === 'low' ? 50 : 110;
+      var leafGeo = new THREE.BufferGeometry();
+      var leafArr = new Float32Array(LEAF_N * 3);
+      var leafSpd = new Float32Array(LEAF_N);
+      for (var li = 0; li < LEAF_N; li++) {
+        leafArr[li * 3] = (Math.random() * 2 - 1) * 115;
+        leafArr[li * 3 + 1] = Math.random() * 42 + 2;
+        leafArr[li * 3 + 2] = (Math.random() * 2 - 1) * 115;
+        leafSpd[li] = 1.6 + Math.random() * 2.2;
+      }
+      leafGeo.setAttribute('position', new THREE.BufferAttribute(leafArr, 3));
+      var leaves = new THREE.Points(leafGeo, new THREE.PointsMaterial({ color: 0xd8e08a, size: 1.5, transparent: true, opacity: 0.8, depthWrite: false }));
+      scene.add(leaves);
 
       /* ================= 交互状态 ================= */
       var tourBtn = document.getElementById('tourBtn');
@@ -1276,6 +1333,17 @@
             idl.g.position.y = idl.baseY + Math.sin(t * 1.1 + idl.phase) * idl.amp;
             idl.g.rotation.y = Math.sin(t * 0.5 + idl.phase) * idl.sway;
           }
+          for (var sw = 0; sw < animSways.length; sw++) {
+            var sg2 = animSways[sw];
+            sg2.g.rotation.z = Math.sin(t * 1.4 + sg2.phase) * 0.03;
+            sg2.g.rotation.x = Math.cos(t * 1.1 + sg2.phase) * 0.02;
+          }
+          for (var fl = 0; fl < animFlags.length; fl++) {
+            animFlags[fl].mesh.rotation.y = Math.sin(t * 2.3 + animFlags[fl].phase) * 0.38;
+          }
+          for (var sp2 = 0; sp2 < animSpin.length; sp2++) {
+            animSpin[sp2].mesh.rotation.z += dt * animSpin[sp2].speed;
+          }
           for (var j = 0; j < markers.length; j++) {
             var mk = markers[j];
             mk.gem.rotation.y += dt * 1.4;
@@ -1300,6 +1368,21 @@
           }
           riverTex.offset.x -= dt * 0.045;
           riverTex.offset.y = Math.sin(t * 0.7) * 0.02;
+          riverSparkTex.offset.x += dt * 0.021;
+          riverSpark.material.opacity = 0.26 + Math.sin(t * 1.8) * 0.08;
+          if (leaves.visible) {
+            var lp = leafGeo.attributes.position.array;
+            for (var lf = 0; lf < LEAF_N; lf++) {
+              lp[lf * 3 + 1] -= leafSpd[lf] * dt;
+              lp[lf * 3] += Math.sin(t * 1.3 + lf * 1.7) * dt * 1.6;
+              if (lp[lf * 3 + 1] < 0.4) {
+                lp[lf * 3 + 1] = 40 + Math.random() * 4;
+                lp[lf * 3] = (Math.random() * 2 - 1) * 115;
+                lp[lf * 3 + 2] = (Math.random() * 2 - 1) * 115;
+              }
+            }
+            leafGeo.attributes.position.needsUpdate = true;
+          }
           points.rotation.y += dt * 0.006;
 
           renderer.render(scene, camera);
