@@ -112,28 +112,29 @@
       bushSpots.forEach(function(p, bi){
         if (distToRiver(p[0], p[1]) < 12.5 && !(bi < 4)) { /* 靠河的保留前四处 */ }
         var cluster = new THREE.Group();
+        /* 阶段二：每簇 5 个草锥合并为 1 个网格（轻摆动画仍按簇） */
+        var bushParts = [];
         for (var i = 0; i < 5; i++) {
-          var cone = new THREE.Mesh(new THREE.ConeGeometry(1.5 + rand() * 0.9, 3.4 + rand() * 1.8, 5), bushMat);
-          cone.position.set((rand() * 2 - 1) * 2.6, 1.8, (rand() * 2 - 1) * 2.6);
-          cone.rotation.set((rand() - 0.5) * 0.35, rand() * 3, (rand() - 0.5) * 0.35);
-          cone.castShadow = true;
-          cluster.add(cone);
+          bushParts.push(Kit.part(new THREE.ConeGeometry(1.5 + rand() * 0.9, 3.4 + rand() * 1.8, 5),
+            (rand() * 2 - 1) * 2.6, 1.8, (rand() * 2 - 1) * 2.6,
+            { rx: (rand() - 0.5) * 0.35, ry: rand() * 3, rz: (rand() - 0.5) * 0.35 }));
         }
+        cluster.add(Kit.mesh(bushParts, bushMat, true, false));
         cluster.position.set(p[0], terrainH(p[0], p[1]) - 0.2, p[1]);
         animSways.push({ g: cluster, phase: bi * 1.3 });
         world.add(cluster);
       });
 
-      /* 边界围栏石柱 */
+      /* 边界围栏石柱：阶段二全场合并为 1 个网格（原约 68 根独立石柱） */
+      var fenceParts = [];
       for (var bx = -HALF + 6; bx <= HALF - 6; bx += 12) {
         [[bx, -HALF + 1.5], [bx, HALF - 1.5]].forEach(function(p){
-          var post = new THREE.Mesh(new THREE.BoxGeometry(3.2, 5.5, 2.2), MAT.stoneDark);
-          post.position.set(p[0], terrainH(p[0], p[1]) + 2.2, p[1]); post.castShadow = true; world.add(post);
+          fenceParts.push(Kit.part(Kit.box(3.2, 5.5, 2.2), p[0], terrainH(p[0], p[1]) + 2.2, p[1]));
         });
       }
       for (var bz = -HALF + 18; bz <= HALF - 18; bz += 12) {
         [[-HALF + 1.5, bz], [HALF - 1.5, bz]].forEach(function(p){
-          var post = new THREE.Mesh(new THREE.BoxGeometry(2.2, 5.5, 3.2), MAT.stoneDark);
-          post.position.set(p[0], terrainH(p[0], p[1]) + 2.2, p[1]); post.castShadow = true; world.add(post);
+          fenceParts.push(Kit.part(Kit.box(2.2, 5.5, 3.2), p[0], terrainH(p[0], p[1]) + 2.2, p[1]));
         });
       }
+      world.add(Kit.mesh(fenceParts, MAT.stoneDark, true, false));

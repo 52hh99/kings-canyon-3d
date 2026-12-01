@@ -27,16 +27,15 @@
       function buildCrystal(team, pos2){
         var g = new THREE.Group();
         var isBlue = team === 'blue';
-        var step = new THREE.Mesh(new THREE.CylinderGeometry(18.6, 20.4, 0.9, 8), MAT.stoneDark);
-        step.position.y = 0.45; step.receiveShadow = true; step.castShadow = true; g.add(step);
+        /* 阶段二：台阶与主晶基座按材质合并 */
+        g.add(Kit.mesh([ Kit.part(Kit.cyl(18.6, 20.4, 0.9, 8), 0, 0.45, 0),
+                         Kit.part(Kit.cyl(3.4, 5.2, 4.6, 6), 0, 3.8, 0) ], MAT.stoneDark, true, true));
         var plat = new THREE.Mesh(new THREE.CylinderGeometry(15, 17, 1.6, 8), MAT.stone);
         plat.position.y = 0.8; plat.receiveShadow = true; plat.castShadow = true; g.add(plat);
         addAO(g, 19, 0.09);
         var ringM = new THREE.Mesh(new THREE.TorusGeometry(13.4, 0.55, 8, 40), isBlue ? MAT.blueGlow : MAT.redGlow);
         ringM.rotation.x = Math.PI / 2; ringM.position.y = 1.7; g.add(ringM);
         animSpin.push({ mesh: ringM, speed: 0.4 });
-        var ped = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 5.2, 4.6, 6), MAT.stoneDark);
-        ped.position.y = 3.8; ped.castShadow = true; g.add(ped);
         var cry = new THREE.Mesh(new THREE.OctahedronGeometry(4.6), isBlue ? MAT.blueGlow : MAT.redGlow);
         cry.scale.y = 1.45; cry.position.y = 11.5; cry.castShadow = true; g.add(cry);
         animCrystals.push({ mesh: cry, baseY: 11.5, phase: Math.random() * 6 });
