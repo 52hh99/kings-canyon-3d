@@ -417,34 +417,6 @@
       var world = new THREE.Group();
       scene.add(world);
 
-      /* 地基台座 */
-      var baseSlab = new THREE.Mesh(new THREE.BoxGeometry(MAP + 26, 10, MAP + 26), MAT.rock);
-      baseSlab.position.y = -5.6;
-      baseSlab.receiveShadow = true;
-      world.add(baseSlab);
-      var rim = new THREE.Mesh(new THREE.BoxGeometry(MAP + 34, 4, MAP + 34), MAT.stoneDark);
-      rim.position.y = -9.5;
-      world.add(rim);
-
-      var ground = new THREE.Mesh(new THREE.PlaneGeometry(MAP, MAP), MAT.grass);
-      ground.rotation.x = -Math.PI / 2;
-      ground.receiveShadow = true;
-      world.add(ground);
-
-      /* 台座之外的远景地面与山影，避免边缘虚空 */
-      var outer = new THREE.Mesh(new THREE.CircleGeometry(700, 40), std(0x5c8452, 1, 0));
-      outer.rotation.x = -Math.PI / 2;
-      outer.position.y = -10.4;
-      scene.add(outer);
-      for (var mi = 0; mi < 9; mi++) {
-        var ang = (mi / 9) * Math.PI * 2 + 0.35;
-        var dist = 330 + (mi % 3) * 70;
-        var mtn = new THREE.Mesh(new THREE.ConeGeometry(60 + (mi % 4) * 16, 90 + (mi % 3) * 42, 5), std(0x6d8aa8, 1, 0));
-        mtn.position.set(Math.cos(ang) * dist, 18, Math.sin(ang) * dist);
-        mtn.rotation.y = ang * 2.3;
-        scene.add(mtn);
-      }
-
       /* ================= 路径工具 ================= */
       /* 坐标约定：x 向东，z 向南。蓝方左下(-x,+z)，红方右上(+x,-z) */
       var BLUE_BASE = new THREE.Vector2(-84, 84);
@@ -495,37 +467,123 @@
       }
       function distToRiver(x, z){ return Math.abs(z - x) / Math.SQRT2; } /* 河道沿 z=x */
 
-      /* 兵线地面（分段铺设的石板路） */
-      function buildLane(lane){
-        var pts = LANES[lane], g = new THREE.Group();
-        for (var i = 0; i < pts.length - 1; i++) {
-          var a = pts[i], b = pts[i + 1];
-          var len = a.distanceTo(b);
-          var seg = new THREE.Mesh(new THREE.PlaneGeometry(len + 13.5, 13.5), MAT.lane);
-          seg.rotation.x = -Math.PI / 2;
-          seg.rotation.z = -Math.atan2(b.y - a.y, b.x - a.x);
-          seg.position.set((a.x + b.x) / 2, 0.06, (a.y + b.y) / 2);
-          seg.receiveShadow = true;
-          g.add(seg);
-          var edge = new THREE.Mesh(new THREE.PlaneGeometry(len + 15.5, 15.5), MAT.laneEdge);
-          edge.rotation.copy(seg.rotation);
-          edge.position.set(seg.position.x, 0.03, seg.position.z);
-          edge.receiveShadow = true;
-          g.add(edge);
+      /* ================= V4.0 高度场地形（戏剧化悬崖峡谷） ================= */
+      function sstep(a, b, v){ var t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }
+      function plateauF(x, z){
+        var dB = Math.hypot(x - BLUE_BASE.x, z - BLUE_BASE.y);
+        var dR = Math.hypot(x - RED_BASE.x, z - RED_BASE.y);
+        return Math.max(1 - sstep(18, 40, dB), 1 - sstep(18, 40, dR));
+      }
+      /* 高度函数：全场唯一标准。野区丘陵 + 河道下切峡谷(-8) + 基地高地(+6.5) + 边缘山脊(+13)，兵线走廊压平 */
+      function terrainH(x, z){
+        var h = Math.sin(x * 0.045 + 1.7) * Math.cos(z * 0.05 - 0.6) * 1.7
+              + Math.sin((x + z) * 0.021 + 0.8) * 1.3
+              + Math.sin(Math.hypot(x, z) * 0.05) * 0.5;
+        var dr = distToRiver(x, z);
+        h -= 8 * Math.pow(1 - sstep(5, 21, dr), 1.6);
+        var pf = plateauF(x, z);
+        h = h * (1 - pf) + 6.5 * pf;
+        var e = Math.max(Math.abs(x), Math.abs(z));
+        h += 13 * sstep(97, 112, e);
+        var dl = distToLane(x, z);
+        var cf = sstep(6.5, 15, dl);
+        var pathH = 6.5 * pf;
+        return pathH * (1 - cf) + h * cf;
+      }
+      /* 地基台座（下沉，让峡谷穿过） */
+      var baseSlab = new THREE.Mesh(new THREE.BoxGeometry(MAP + 26, 10, MAP + 26), MAT.rock);
+      baseSlab.position.y = -13.4;
+      baseSlab.receiveShadow = true;
+      world.add(baseSlab);
+      var rim = new THREE.Mesh(new THREE.BoxGeometry(MAP + 34, 4, MAP + 34), MAT.stoneDark);
+      rim.position.y = -17.5;
+      world.add(rim);
+      /* 高度场地面：顶点位移 + 顶点色（草/岩/沙按坡度与高度混合） */
+      var TER_SEG = TIER === 'high' ? 220 : (TIER === 'medium' ? 160 : 110);
+      var groundGeo = new THREE.PlaneGeometry(MAP, MAP, TER_SEG, TER_SEG);
+      groundGeo.rotateX(-Math.PI / 2);
+      (function displaceGround(){
+        var pos = groundGeo.attributes.position;
+        var colors = new Float32Array(pos.count * 3);
+        var cGrass = new THREE.Color(0x59853f), cGrass2 = new THREE.Color(0x74a24e);
+        var cRock = new THREE.Color(0x7d786d), cSand = new THREE.Color(0x9a8a68), cHigh = new THREE.Color(0x86ac5e);
+        var c = new THREE.Color();
+        for (var vi = 0; vi < pos.count; vi++) {
+          var vx = pos.getX(vi), vz = pos.getZ(vi);
+          var vh = terrainH(vx, vz);
+          pos.setY(vi, vh);
+          var slope = Math.abs(terrainH(vx + 2, vz) - vh) + Math.abs(terrainH(vx, vz + 2) - vh);
+          var nse = 0.5 + 0.5 * Math.sin(vx * 12.9898 + vz * 78.233);
+          c.copy(cGrass).lerp(cGrass2, nse);
+          if (vh > 4.2) c.lerp(cHigh, Math.min(1, (vh - 4.2) / 4));
+          if (vh < -2.2) c.lerp(cSand, Math.min(1, (-vh - 2.2) / 4));
+          var rk = sstep(0.85, 1.9, slope);
+          if (rk > 0) c.lerp(cRock, rk);
+          colors[vi * 3] = c.r; colors[vi * 3 + 1] = c.g; colors[vi * 3 + 2] = c.b;
         }
+        groundGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        groundGeo.computeVertexNormals();
+      })();
+      var ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ map: noiseTex(30, 40), vertexColors: true, roughness: 1, metalness: 0 }));
+      ground.receiveShadow = true;
+      world.add(ground);
+      /* 台座之外的远景地面与山影 */
+      var outer = new THREE.Mesh(new THREE.CircleGeometry(700, 40), std(0x5c8452, 1, 0));
+      outer.rotation.x = -Math.PI / 2;
+      outer.position.y = -16.5;
+      scene.add(outer);
+      for (var mi = 0; mi < 9; mi++) {
+        var ang = (mi / 9) * Math.PI * 2 + 0.35;
+        var dist = 330 + (mi % 3) * 70;
+        var mtn = new THREE.Mesh(new THREE.ConeGeometry(60 + (mi % 4) * 16, 90 + (mi % 3) * 42, 5), std(0x6d8aa8, 1, 0));
+        mtn.position.set(Math.cos(ang) * dist, 12, Math.sin(ang) * dist);
+        mtn.rotation.y = ang * 2.3;
+        scene.add(mtn);
+      }
+
+      /* 兵线地面（贴地缎带，V4.0） */
+      function buildLane(lane){
+        /* 沿兵线采样生成三角带，逐点贴合 terrainH；下层宽带作路缘，上层石板面 */
+        MAT.lane.side = THREE.DoubleSide; MAT.laneEdge.side = THREE.DoubleSide;
+        var STEPS = 130;
+        function ribbon(halfW, yOff, mat, uvScale){
+          var positions = [], uvs = [], idx = [];
+          var p = new THREE.Vector2(), pn = new THREE.Vector2(), acc = 0, prev = null;
+          for (var i = 0; i <= STEPS; i++) {
+            var t = i / STEPS;
+            lanePoint(lane, t, p);
+            lanePoint(lane, Math.min(1, t + 0.008), pn);
+            var tx = pn.x - p.x, tz = pn.y - p.y;
+            var tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+            if (prev) acc += Math.hypot(p.x - prev.x, p.y - prev.y);
+            prev = { x: p.x, y: p.y };
+            var nx = -tz, nz = tx;
+            var y1 = terrainH(p.x + nx * halfW, p.y + nz * halfW) + yOff;
+            var y2 = terrainH(p.x - nx * halfW, p.y - nz * halfW) + yOff;
+            positions.push(p.x + nx * halfW, y1, p.y + nz * halfW, p.x - nx * halfW, y2, p.y - nz * halfW);
+            uvs.push(acc / uvScale, 0, acc / uvScale, 1);
+            if (i > 0) {
+              var b0 = (i - 1) * 2;
+              idx.push(b0, b0 + 1, b0 + 2, b0 + 1, b0 + 3, b0 + 2);
+            }
+          }
+          var geo = new THREE.BufferGeometry();
+          geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+          geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+          geo.setIndex(idx);
+          geo.computeVertexNormals();
+          var mesh = new THREE.Mesh(geo, mat);
+          mesh.receiveShadow = true;
+          return mesh;
+        }
+        var g = new THREE.Group();
+        g.add(ribbon(7.6, 0.1, MAT.laneEdge, 9));
+        g.add(ribbon(6.4, 0.22, MAT.lane, 9));
         world.add(g);
       }
       buildLane('top'); buildLane('mid'); buildLane('bottom');
 
-      /* 野区地面色块 */
-      [[-44, -6], [44, 6], [-6, 44], [6, -44], [-48, 38], [48, -38], [-38, -48], [38, 48]].forEach(function(p){
-        var patch = new THREE.Mesh(new THREE.CircleGeometry(27, 7), MAT.jungle);
-        patch.rotation.x = -Math.PI / 2;
-        patch.rotation.z = p[0] * 0.7;
-        patch.position.set(p[0], 0.02, p[1]);
-        patch.receiveShadow = true;
-        world.add(patch);
-      });
+      /* 野区色差已由地形顶点色承担（V4.0 移除平面贴花） */
 
       /* ================= 河道 ================= */
       var riverCanvas = document.createElement('canvas');
@@ -546,7 +604,7 @@
       );
       river.rotation.x = -Math.PI / 2;
       river.rotation.z = -Math.PI / 4;
-      river.position.y = 0.09;
+      river.position.y = -3.6;
       river.receiveShadow = true;
       world.add(river);
       /* 河面高光层（v3.0）：闪点纹理，与主河面反向流动 */
@@ -564,19 +622,10 @@
       );
       riverSpark.rotation.x = -Math.PI / 2;
       riverSpark.rotation.z = -Math.PI / 4;
-      riverSpark.position.y = 0.16;
+      riverSpark.position.y = -3.45;
       riverSpark.renderOrder = 2;
       world.add(riverSpark);
-      /* 河岸 */
-      [-11.8, 11.8].forEach(function(off){
-        var bank = new THREE.Mesh(new THREE.BoxGeometry(riverLen, 1.1, 1.6), MAT.stone);
-        var dirx = Math.SQRT1_2, dirz = Math.SQRT1_2;         /* 河道方向 (1,1)/√2 */
-        var nx = -dirz, nz = dirx;                              /* 法线方向 */
-        bank.position.set(nx * off, 0.4, nz * off);
-        bank.rotation.y = -Math.PI / 4;
-        bank.castShadow = true; bank.receiveShadow = true;
-        world.add(bank);
-      });
+      /* 河岸由峡谷地形本身形成（V4.0 移除浮空石箱） */
 
       /* 环境遮蔽贴地影（v3.0）：径向渐变暗盘假 AO，几乎零成本 */
       var aoTex = (function(){
@@ -606,6 +655,8 @@
       function buildCrystal(team, pos2){
         var g = new THREE.Group();
         var isBlue = team === 'blue';
+        var step = new THREE.Mesh(new THREE.CylinderGeometry(18.6, 20.4, 0.9, 8), MAT.stoneDark);
+        step.position.y = 0.45; step.receiveShadow = true; step.castShadow = true; g.add(step);
         var plat = new THREE.Mesh(new THREE.CylinderGeometry(15, 17, 1.6, 8), MAT.stone);
         plat.position.y = 0.8; plat.receiveShadow = true; plat.castShadow = true; g.add(plat);
         addAO(g, 19, 0.09);
@@ -617,6 +668,17 @@
         var cry = new THREE.Mesh(new THREE.OctahedronGeometry(4.6), isBlue ? MAT.blueGlow : MAT.redGlow);
         cry.scale.y = 1.45; cry.position.y = 11.5; cry.castShadow = true; g.add(cry);
         animCrystals.push({ mesh: cry, baseY: 11.5, phase: Math.random() * 6 });
+        for (var sh = 0; sh < 4; sh++) {
+          var sa = sh * Math.PI / 2 + 0.4;
+          var shard = new THREE.Mesh(new THREE.OctahedronGeometry(1.5 + (sh % 2) * 0.5), isBlue ? MAT.blueGlow : MAT.redGlow);
+          shard.scale.y = 1.6;
+          shard.position.set(Math.cos(sa) * 7.2, 6.4 + (sh % 2) * 1.6, Math.sin(sa) * 7.2);
+          shard.castShadow = true; g.add(shard);
+          animCrystals.push({ mesh: shard, baseY: shard.position.y, phase: Math.random() * 6 });
+        }
+        var ring2 = new THREE.Mesh(new THREE.TorusGeometry(10.6, 0.34, 8, 40), isBlue ? MAT.blueGlow : MAT.redGlow);
+        ring2.rotation.x = Math.PI / 2; ring2.position.y = 1.75; g.add(ring2);
+        animSpin.push({ mesh: ring2, speed: -0.28 });
         var light = new THREE.PointLight(isBlue ? 0x3f8cff : 0xff5f52, 420, 55, 2);
         light.position.y = 12; g.add(light);
         /* 出生点小泉 */
@@ -625,7 +687,7 @@
         pool.rotation.x = -Math.PI / 2;
         pool.position.set(isBlue ? 9 : -9, 1.68, isBlue ? -9 : 9);
         g.add(pool);
-        g.position.set(pos2.x, 0, pos2.y);
+        g.position.set(pos2.x, terrainH(pos2.x, pos2.y), pos2.y);
         world.add(g);
         return g;
       }
@@ -636,8 +698,12 @@
         var base = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 5.6, 1.4, 8), MAT.stoneDark);
         base.position.y = 0.7; base.castShadow = true; base.receiveShadow = true; g.add(base);
         addAO(g, 9, 0.09);
-        var shaft = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 3.6, 10.5, 8), MAT.stone);
-        shaft.position.y = 6.6; shaft.castShadow = true; g.add(shaft);
+        var tstep = new THREE.Mesh(new THREE.CylinderGeometry(6.4, 7.2, 0.55, 8), MAT.stoneDark);
+        tstep.position.y = 0.28; tstep.receiveShadow = true; tstep.castShadow = true; g.add(tstep);
+        var shaftPts = [];
+        [[3.7, 0], [3.5, 1.4], [2.7, 2.6], [2.5, 6], [2.8, 9.4], [3.2, 10.6], [3.2, 11.8]].forEach(function(p){ shaftPts.push(new THREE.Vector2(p[0], p[1])); });
+        var shaft = new THREE.Mesh(new THREE.LatheGeometry(shaftPts, 10), MAT.stone);
+        shaft.position.y = 1.2; shaft.castShadow = true; g.add(shaft);
         var band = new THREE.Mesh(new THREE.TorusGeometry(3.05, 0.42, 6, 12), MAT.gold);
         band.rotation.x = Math.PI / 2; band.position.y = 9.6; g.add(band);
         var crown = new THREE.Mesh(new THREE.CylinderGeometry(4.1, 3.1, 2.2, 8), MAT.stone);
@@ -657,7 +723,7 @@
           new THREE.MeshStandardMaterial({ color: isBlue ? 0x2f6fd0 : 0xc23b31, roughness: 0.9, side: THREE.DoubleSide }));
         flag.position.set(5.05, 17.6, 0); g.add(flag);
         animFlags.push({ mesh: flag, phase: Math.random() * 6 });
-        g.position.set(pos2.x, 0, pos2.y);
+        g.position.set(pos2.x, terrainH(pos2.x, pos2.y), pos2.y);
         world.add(g);
         return g;
       }
@@ -726,6 +792,15 @@
         var floor = new THREE.Mesh(new THREE.CircleGeometry(12.5, 9), std(0x54482e, 1, 0));
         floor.rotation.x = -Math.PI / 2; floor.position.y = 0.14; floor.receiveShadow = true; g.add(floor);
         addAO(g, 15, 0.2);
+        var altar = new THREE.Mesh(new THREE.CylinderGeometry(6.4, 7.4, 1.1, 8), MAT.stoneDark);
+        altar.position.y = 0.55; altar.castShadow = true; altar.receiveShadow = true; g.add(altar);
+        for (var rk2 = 0; rk2 < 7; rk2++) {
+          var ra = rk2 / 7 * Math.PI * 2 + 0.3;
+          var rkM = new THREE.Mesh(new THREE.DodecahedronGeometry(1.1 + (rk2 % 3) * 0.5), MAT.rock);
+          rkM.position.set(Math.cos(ra) * 11.6, 0.9, Math.sin(ra) * 11.6);
+          rkM.rotation.set(rk2 * 1.3, rk2 * 2.1, 0);
+          rkM.castShadow = true; g.add(rkM);
+        }
         for (var i = 0; i < 9; i++) {
           var a = (i / 9) * Math.PI * 2;
           var rockM = new THREE.Mesh(new THREE.DodecahedronGeometry(2 + (i % 3) * 0.7), MAT.rock);
@@ -751,13 +826,36 @@
         var core = new THREE.Mesh(new THREE.OctahedronGeometry(1.5), glowMat);
         core.position.set(0, 5, -4.4); beast.add(core);
         animCrystals.push({ mesh: core, baseY: 5, phase: Math.random() * 6 });
-        animIdles.push({ g: beast, baseY: 0, phase: Math.random() * 6, amp: 0.18, sway: 0.05 });
+        animIdles.push({ g: beast, baseY: 1.1, phase: Math.random() * 6, amp: 0.18, sway: 0.05 });
         beast.scale.setScalar(scale || 1);
         g.add(beast);
-        g.position.set(pos2.x, 0, pos2.y);
+        g.position.set(pos2.x, terrainH(pos2.x, pos2.y), pos2.y);
         world.add(g);
         return g;
       }
+      /* 基地大门（V4.0）：双柱 + 横梁 + 队徽，横跨中路出口 */
+      function buildGate(team, base){
+        var g = new THREE.Group();
+        var isBlue = team === 'blue';
+        var dirx = -Math.sign(base.x), dirz = -Math.sign(base.y);
+        var px = base.x + dirx * 30, pz = base.y + dirz * 30;
+        [-5.4, 5.4].forEach(function(off){
+          var pil = new THREE.Mesh(new THREE.BoxGeometry(1.8, 8.6, 1.8), MAT.stoneDark);
+          pil.position.set(off, 4.3, 0); pil.castShadow = true; g.add(pil);
+          var cap = new THREE.Mesh(new THREE.ConeGeometry(1.7, 1.8, 4), MAT.stone);
+          cap.position.set(off, 9.4, 0); cap.castShadow = true; g.add(cap);
+        });
+        var beamTop = new THREE.Mesh(new THREE.BoxGeometry(13.4, 1.5, 2.1), MAT.stone);
+        beamTop.position.y = 8.2; beamTop.castShadow = true; g.add(beamTop);
+        var emblem = new THREE.Mesh(new THREE.CircleGeometry(1.9, 20), isBlue ? MAT.blueGlow : MAT.redGlow);
+        emblem.position.set(0, 8.2, 1.08); g.add(emblem);
+        g.position.set(px, terrainH(px, pz) - 0.4, pz);
+        g.rotation.y = Math.atan2(dirx, dirz);
+        world.add(g);
+      }
+      buildGate('blue', BLUE_BASE);
+      buildGate('red', RED_BASE);
+
       locById['pit-zhuzai'].obj = buildPit(PIT_ZHUZAI, MAT.purpleGlow, 0x5a4a72, 1.12);
       locById['pit-baojun'].obj = buildPit(PIT_BAOJUN, MAT.orangeGlow, 0x74603e, 1.0);
 
@@ -766,6 +864,20 @@
         var floor = new THREE.Mesh(new THREE.CircleGeometry(8.6, 8), MAT.grassDark);
         floor.rotation.x = -Math.PI / 2; floor.position.y = 0.12; floor.receiveShadow = true; g.add(floor);
         addAO(g, 11, 0.18);
+        for (var sc2 = 0; sc2 < 6; sc2++) {
+          var sa2 = sc2 / 6 * Math.PI * 2 + 0.5;
+          var st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65), MAT.rock);
+          st.position.set(Math.cos(sa2) * 7.6, 0.5, Math.sin(sa2) * 7.6);
+          st.castShadow = true; g.add(st);
+        }
+        var totem = new THREE.Group();
+        var tp1 = new THREE.Mesh(new THREE.BoxGeometry(1.3, 3.2, 1.3), MAT.stoneDark);
+        tp1.position.y = 1.6; tp1.castShadow = true; totem.add(tp1);
+        var tp2m = new THREE.Mesh(new THREE.OctahedronGeometry(0.95), b.kind === 'blue' ? MAT.blueGlow : MAT.redGlow);
+        tp2m.scale.y = 1.5; tp2m.position.y = 3.9; totem.add(tp2m);
+        animCrystals.push({ mesh: tp2m, baseY: 3.9, phase: Math.random() * 6 });
+        totem.position.set(-5.6, 0, -3.4);
+        g.add(totem);
         var golem = new THREE.Group();
         var bodyMat = std(0x7d8894, 0.9, 0.05);
         var torso = new THREE.Mesh(new THREE.BoxGeometry(4.4, 4.6, 3.4), bodyMat);
@@ -790,7 +902,7 @@
         });
         animIdles.push({ g: golem, baseY: 0, phase: Math.random() * 6, amp: 0.1, sway: 0.03 });
         g.add(golem);
-        g.position.set(b.pos.x, 0, b.pos.y);
+        g.position.set(b.pos.x, terrainH(b.pos.x, b.pos.y), b.pos.y);
         world.add(g);
         return g;
       }
@@ -826,12 +938,12 @@
         var tx = (rand() * 2 - 1) * (HALF - 4), tz = (rand() * 2 - 1) * (HALF - 4);
         if (!spotOK(tx, tz, 10.5, 13.5)) continue;
         var s = 0.75 + rand() * 0.8;
-        dummy.position.set(tx, 1.7 * s, tz);
+        dummy.position.set(tx, terrainH(tx, tz) + 1.7 * s - 0.3, tz);
         dummy.scale.setScalar(s);
         dummy.rotation.set(0, rand() * 6.28, 0);
         dummy.updateMatrix();
         trunks.setMatrixAt(placed, dummy.matrix);
-        dummy.position.y = (3.4 + 2.4) * s;
+        dummy.position.y = terrainH(tx, tz) + (3.4 + 2.4) * s - 0.3;
         dummy.updateMatrix();
         if (placed % 2 === 0) { canopies.setMatrixAt(half2, dummy.matrix); }
         else { canopies2.setMatrixAt(half2, dummy.matrix); half2++; if (placed % 2 === 0) {} }
@@ -849,7 +961,7 @@
         for (var i = 0; i < placed; i++) {
           trunks.getMatrixAt(i, m);
           m.decompose(pos, q, sc);
-          dummy.position.set(pos.x, (3.4 + 2.4) * sc.x, pos.z);
+          dummy.position.set(pos.x, pos.y + 4.1 * sc.x, pos.z);
           dummy.quaternion.copy(q);
           dummy.scale.copy(sc);
           dummy.updateMatrix();
@@ -871,7 +983,7 @@
       while (rp < ROCK_N && guard++ < 2000) {
         var rx = (rand() * 2 - 1) * (HALF - 4), rz = (rand() * 2 - 1) * (HALF - 4);
         if (!spotOK(rx, rz, 9.5, 13)) continue;
-        dummy.position.set(rx, 0.7, rz);
+        dummy.position.set(rx, terrainH(rx, rz) + 0.2, rz);
         dummy.scale.set(0.6 + rand() * 1.1, 0.5 + rand() * 0.7, 0.6 + rand() * 1.1);
         dummy.rotation.set(rand() * 3, rand() * 3, rand() * 3);
         dummy.updateMatrix();
@@ -887,7 +999,7 @@
       while (tp2 < TUFT_N && guard++ < TUFT_N * 30) {
         var gx = (rand() * 2 - 1) * (HALF - 5), gz = (rand() * 2 - 1) * (HALF - 5);
         if (!spotOK(gx, gz, 4.5, 12.5)) continue;
-        dummy.position.set(gx, 0.7, gz);
+        dummy.position.set(gx, terrainH(gx, gz) + 0.5, gz);
         dummy.rotation.set((rand() - 0.5) * 0.25, rand() * 3.2, (rand() - 0.5) * 0.25);
         var gs = 0.7 + rand() * 0.9;
         dummy.scale.set(gs, gs * (0.8 + rand() * 0.6), gs);
@@ -916,7 +1028,7 @@
           cone.castShadow = true;
           cluster.add(cone);
         }
-        cluster.position.set(p[0], 0, p[1]);
+        cluster.position.set(p[0], terrainH(p[0], p[1]) - 0.2, p[1]);
         animSways.push({ g: cluster, phase: bi * 1.3 });
         world.add(cluster);
       });
@@ -925,13 +1037,13 @@
       for (var bx = -HALF + 6; bx <= HALF - 6; bx += 12) {
         [[bx, -HALF + 1.5], [bx, HALF - 1.5]].forEach(function(p){
           var post = new THREE.Mesh(new THREE.BoxGeometry(3.2, 5.5, 2.2), MAT.stoneDark);
-          post.position.set(p[0], 2.4, p[1]); post.castShadow = true; world.add(post);
+          post.position.set(p[0], terrainH(p[0], p[1]) + 2.2, p[1]); post.castShadow = true; world.add(post);
         });
       }
       for (var bz = -HALF + 18; bz <= HALF - 18; bz += 12) {
         [[-HALF + 1.5, bz], [HALF - 1.5, bz]].forEach(function(p){
           var post = new THREE.Mesh(new THREE.BoxGeometry(2.2, 5.5, 3.2), MAT.stoneDark);
-          post.position.set(p[0], 2.4, p[1]); post.castShadow = true; world.add(post);
+          post.position.set(p[0], terrainH(p[0], p[1]) + 2.2, p[1]); post.castShadow = true; world.add(post);
         });
       }
 
@@ -1012,7 +1124,7 @@
         hit.userData.locId = l.id;
         g.add(hit);
         hitMeshes.push(hit);
-        g.position.set(l.pos.x, 0, l.pos.y);
+        g.position.set(l.pos.x, terrainH(l.pos.x, l.pos.y), l.pos.y);
         world.add(g);
         markers.push({ g: g, gem: gem, spr: spr, ring: ring, beam: beamMat, loc: l, baseGemY: gem.position.y, phase: Math.random() * 6.28 });
         l.markerGroup = g;
@@ -1111,13 +1223,14 @@
         infoDesc.textContent = l.desc;
         if (infoMeta) infoMeta.textContent = '分区：' + l.tag + ' · 坐标 x ' + l.pos.x + ' / z ' + l.pos.y + ' · 第 ' + (LOCATIONS.indexOf(l) + 1) + ' / ' + LOCATIONS.length + ' 处';
         infoCard.classList.add('show');
-        var target = new THREE.Vector3(l.pos.x, l.focusY || 4, l.pos.y);
+        var gy = terrainH(l.pos.x, l.pos.y);
+        var target = new THREE.Vector3(l.pos.x, gy + (l.focusY || 4), l.pos.y);
         var dir = target.clone().setY(0);
         if (dir.lengthSq() < 4) dir.set(l.team === 'red' ? -1 : 1, 0, l.team === 'red' ? 1 : -1);
         dir.normalize();
         var dist = l.camDist || 38;
         var camPos = target.clone().add(dir.multiplyScalar(dist * 0.78));
-        camPos.y = (l.focusY || 4) + dist * 0.62;
+        camPos.y = gy + (l.focusY || 4) + dist * 0.62;
         lastInteract = performance.now();
         flyTo(camPos, target, REDUCED ? 500 : 1500);
       }
@@ -1286,7 +1399,8 @@
         touring = true;
         controls.enabled = false;
         tourToast.classList.add('show');
-        tourToast.textContent = '自动观光中 · 触摸画面可随时接管';
+        tourNoteIdx = 0;
+        tourToast.textContent = '自动观光中 · ' + LOCATIONS[0].name + ' · 触摸画面可随时接管';
         tourNoteT = 0;
         /* 从当前机位平滑接入路径：记录接入起点 */
         var p = tourPath.getPoint(tourT);
@@ -1364,7 +1478,7 @@
           if (touring && !fly) {
             tourT = (tourT + dt * 0.0115) % 1;
             tourNoteT += dt;
-            if (tourNoteT > 9) {
+            if (tourNoteT > 7) {
               tourNoteT = 0;
               tourNoteIdx = (tourNoteIdx + 1) % LOCATIONS.length;
               tourToast.textContent = '自动观光中 · ' + LOCATIONS[tourNoteIdx].name + ' · 触摸画面可随时接管';
@@ -1429,7 +1543,7 @@
             if (mn.t < 0.015) mn.t = 0.985;
             var mp = lanePoint(mn.lane, mn.t, TMP_A);
             var mp2 = lanePoint(mn.lane, mn.t + (mn.team === 'blue' ? 0.01 : -0.01), TMP_B);
-            mn.g.position.set(mp.x, Math.abs(Math.sin(t * 7 + n)) * 0.16, mp.y);
+            mn.g.position.set(mp.x, terrainH(mp.x, mp.y) + Math.abs(Math.sin(t * 7 + n)) * 0.16, mp.y);
             mn.g.rotation.y = Math.atan2(mp2.x - mp.x, mp2.y - mp.y);
           }
           riverTex.offset.x -= dt * 0.045;
