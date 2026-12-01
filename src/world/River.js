@@ -21,6 +21,69 @@
       river.position.y = -3.6;
       river.receiveShadow = true;
       world.add(river);
+      /* 阶段三：水体着色器（中/高档）——双向流动波纹 + 菲涅尔 + 太阳镜面高光，含雾效；
+         自定义着色器不接收阴影（河面在峡谷底部，影响可忽略）。低档保留上面的标准材质。 */
+      var riverUniforms = null;
+      if (TIER !== 'low' && typeof SUN_DIR !== 'undefined') {
+        try {
+          riverUniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
+            uTime: { value: 0 },
+            uDeep: { value: new THREE.Color(0x1d5f9e) },
+            uShallow: { value: new THREE.Color(0x6fc0ea) },
+            uSunDir: { value: SUN_DIR.clone() },
+            uSunColor: { value: new THREE.Color(0xffe9c4) }
+          }]);
+          var waterMat = new THREE.ShaderMaterial({
+            uniforms: riverUniforms,
+            transparent: true,
+            fog: true,
+            vertexShader: [
+              'uniform float uTime;',
+              'varying vec3 vWorld;',
+              'varying vec2 vUvW;',
+              '#include <fog_pars_vertex>',
+              'void main(){',
+              '  vUvW = uv;',
+              '  vec3 p = position;',
+              '  p.z += sin(p.x * 0.16 + uTime * 1.3) * 0.14 + cos(p.y * 0.22 - uTime * 0.9) * 0.1;',
+              '  vec4 wp = modelMatrix * vec4(p, 1.0);',
+              '  vWorld = wp.xyz;',
+              '  vec4 mvPosition = viewMatrix * wp;',
+              '  gl_Position = projectionMatrix * mvPosition;',
+              '#include <fog_vertex>',
+              '}'
+            ].join('\n'),
+            fragmentShader: [
+              'uniform float uTime;',
+              'uniform vec3 uDeep;',
+              'uniform vec3 uShallow;',
+              'uniform vec3 uSunDir;',
+              'uniform vec3 uSunColor;',
+              'varying vec3 vWorld;',
+              'varying vec2 vUvW;',
+              '#include <fog_pars_fragment>',
+              'void main(){',
+              '  vec2 fuv = vWorld.xz * 0.055;',
+              '  float w1 = sin(fuv.x * 3.1 + uTime * 0.9 + sin(fuv.y * 2.3 - uTime * 0.6) * 1.4);',
+              '  float w2 = sin(fuv.y * 4.3 - uTime * 0.7 + sin(fuv.x * 1.7 + uTime * 0.5) * 1.2);',
+              '  float ripple = (w1 + w2) * 0.25 + 0.5;',
+              '  vec3 V = normalize(cameraPosition - vWorld);',
+              '  vec3 N = normalize(vec3(w1 * 0.14, 1.0, w2 * 0.14));',
+              '  float fres = pow(1.0 - max(dot(V, N), 0.0), 2.0);',
+              '  vec3 col = mix(uDeep, uShallow, ripple * 0.45 + fres * 0.5);',
+              '  vec3 R = reflect(-normalize(uSunDir), N);',
+              '  float spec = pow(max(dot(R, V), 0.0), 110.0) * 1.1;',
+              '  col += uSunColor * spec;',
+              '  col += vec3(0.75, 0.88, 1.0) * fres * 0.22;',
+              '  gl_FragColor = vec4(col, 0.94);',
+              '#include <fog_fragment>',
+              '}'
+            ].join('\n')
+          });
+          river.material = waterMat;
+          river.receiveShadow = false;
+        } catch (waterErr) { riverUniforms = null; /* 着色器不可用则回退标准材质 */ }
+      }
       /* 河面高光层（v3.0）：闪点纹理，与主河面反向流动 */
       var sparkC = document.createElement('canvas'); sparkC.width = 256; sparkC.height = 64;
       var sctx = sparkC.getContext('2d');

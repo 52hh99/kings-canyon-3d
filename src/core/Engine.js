@@ -33,6 +33,7 @@
       var TMP_A = new THREE.Vector2(), TMP_B = new THREE.Vector2();
       /* FPS 监测与自适应画质（v2.0）：每 2 秒评估，掉帧降档、流畅升档，变更后锁定 4 秒防抖 */
       var fpsEMA = 60, qualityTimer = 0, upStreak = 0;
+      var shadowTimer = 0; /* 阶段三：阴影跟随节流计时 */
       var qualityLockUntil = performance.now() + 6000;
       function fpsTick(dt){
         if (dt > 0) fpsEMA = fpsEMA * 0.95 + (1 / dt) * 0.05;
@@ -164,6 +165,10 @@
           }
           riverTex.offset.x -= dt * 0.045;
           riverTex.offset.y = Math.sin(t * 0.7) * 0.02;
+          if (typeof riverUniforms !== 'undefined' && riverUniforms) riverUniforms.uTime.value = t; /* 阶段三水体着色器 */
+          if (typeof windUniform !== 'undefined') windUniform.value = t; /* 阶段三植被风动 */
+          shadowTimer += dt;
+          if (shadowTimer > 0.25) { shadowTimer = 0; if (typeof updateSunShadow === 'function') updateSunShadow(); } /* 阶段三阴影跟随 */
           riverSparkTex.offset.x += dt * 0.021;
           riverSpark.material.opacity = 0.26 + Math.sin(t * 1.8) * 0.08;
           if (leaves.visible) {
@@ -181,7 +186,8 @@
           }
           points.rotation.y += dt * 0.006;
 
-          renderer.render(scene, camera);
+          if (typeof postOn !== 'undefined' && postOn && typeof composer !== 'undefined' && composer) composer.render();
+          else renderer.render(scene, camera);
           if (!loaderDone) {
             loaderDone = true;
             document.getElementById('loader').classList.add('done');
