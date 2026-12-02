@@ -137,7 +137,7 @@
         infoTag.className = 'tag' + (l.team ? ' ' + l.team : '');
         infoName.textContent = l.name;
         infoDesc.textContent = l.desc;
-        if (infoMeta) infoMeta.textContent = '分区：' + l.tag + ' · 坐标 x ' + l.pos.x + ' / z ' + l.pos.y + ' · 第 ' + (LOCATIONS.indexOf(l) + 1) + ' / ' + LOCATIONS.length + ' 处';
+        if (infoMeta) infoMeta.textContent = '分区：' + l.tag + ' · 坐标 x ' + Math.round(l.pos.x) + ' / z ' + Math.round(l.pos.y) + ' · 第 ' + (LOCATIONS.indexOf(l) + 1) + ' / ' + LOCATIONS.length + ' 处';
         infoCard.classList.add('show');
         var gy = terrainH(l.pos.x, l.pos.y);
         var target = new THREE.Vector3(l.pos.x, gy + (l.focusY || 4), l.pos.y);
@@ -149,4 +149,10 @@
         camPos.y = gy + (l.focusY || 4) + dist * 0.62;
         lastInteract = performance.now();
         flyTo(camPos, target, REDUCED ? 500 : 1500);
+        if (fromTour) { /* 阶段四：观光停靠时恢复观光状态并同步播报到当前停靠点 */
+          touring = true;
+          controls.enabled = false;
+          tourToast.textContent = '自动观光中 · ' + l.name + ' · 触摸画面可随时接管';
+          tourToast.classList.add('show');
+        }
       }

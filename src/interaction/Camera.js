@@ -35,42 +35,21 @@
         });
       });
 
-      /* ================= 自动观光路径 ================= */
-      var tourPath = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-120, 62, 96),
-        new THREE.Vector3(-52, 44, 118),
-        new THREE.Vector3(38, 40, 92),
-        new THREE.Vector3(116, 58, 30),
-        new THREE.Vector3(104, 66, -78),
-        new THREE.Vector3(30, 42, -116),
-        new THREE.Vector3(-62, 46, -102),
-        new THREE.Vector3(-118, 60, -28)
-      ], true, 'catmullrom', 0.6);
-      var tourLook = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-70, 4, 62),
-        new THREE.Vector3(-16, 4, 66),
-        new THREE.Vector3(52, 4, 30),
-        new THREE.Vector3(74, 4, -34),
-        new THREE.Vector3(40, 4, -74),
-        new THREE.Vector3(-30, 4, -70),
-        new THREE.Vector3(-76, 4, -16),
-        new THREE.Vector3(-66, 4, 44)
-      ], true, 'catmullrom', 0.6);
-      var tourT = 0;
-      var tourNoteT = 0, tourNoteIdx = 0; /* v3.0：观光地名播报计时 */
-      var smoothPos = new THREE.Vector3(), smoothLook = new THREE.Vector3();
-      var tourBlend = 0;
-
+      /* ================= 自动观光：逐点停靠（阶段四） ================= */
+      /* 不再沿样条线匀速滑行：按环线顺序飞到每个停靠点、停留环视，播报与停靠点严格同步 */
+      var TOUR_STOP_IDS = ['blue-crystal', 'buff-blue-b', 'pit-baojun', 'buff-red-b', 'red-crystal', 'buff-red-r', 'pit-zhuzai', 'buff-blue-r'];
+      var TOUR_STOPS = TOUR_STOP_IDS.map(function(id){ return locById[id]; }).filter(Boolean);
+      var tourStopIdx = 0, tourDwell = 0;
+      var TOUR_DWELL_S = REDUCED ? 2.5 : 4.2;
+      function goTourStop(i){
+        tourStopIdx = ((i % TOUR_STOPS.length) + TOUR_STOPS.length) % TOUR_STOPS.length;
+        tourDwell = 0;
+        focusLocation(TOUR_STOPS[tourStopIdx], true);
+      }
       function startTour(now){
-        touring = true;
-        controls.enabled = false;
-        tourToast.classList.add('show');
-        tourNoteIdx = 0;
-        tourToast.textContent = '自动观光中 · ' + LOCATIONS[0].name + ' · 触摸画面可随时接管';
-        tourNoteT = 0;
-        /* 从当前机位平滑接入路径：记录接入起点 */
-        var p = tourPath.getPoint(tourT);
-        smoothPos.copy(camera.position);
-        smoothLook.copy(controls.target);
-        tourBlend = 0;
+        var start = 0;
+        if (selectedId) {
+          for (var i = 0; i < TOUR_STOPS.length; i++) { if (TOUR_STOPS[i].id === selectedId) { start = i; break; } }
+        }
+        goTourStop(start);
       }

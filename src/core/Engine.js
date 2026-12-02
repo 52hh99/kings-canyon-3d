@@ -90,29 +90,17 @@
             }
           }
 
-          /* 自动观光启停 */
+          /* 自动观光启停（阶段四：逐点停靠——飞抵停靠点后停留环视，到点飞下一处） */
           if (!fly && tourEnabled && !touring && now - lastInteract > 6000) startTour(now);
           if (touring && !fly) {
-            tourT = (tourT + dt * 0.0115) % 1;
-            tourNoteT += dt;
-            if (tourNoteT > 7) {
-              tourNoteT = 0;
-              tourNoteIdx = (tourNoteIdx + 1) % LOCATIONS.length;
-              tourToast.textContent = '自动观光中 · ' + LOCATIONS[tourNoteIdx].name + ' · 触摸画面可随时接管';
-            }
-            var tp = tourPath.getPoint(tourT);
-            var tl = tourLook.getPoint(tourT);
-            tourBlend = Math.min(1, tourBlend + dt * 0.45);
-            var be = easeInOut(tourBlend);
-            smoothPos.lerp(tp, 1 - Math.pow(0.0015, dt)); /* 指数平滑 */
-            smoothLook.lerp(tl, 1 - Math.pow(0.0015, dt));
-            if (tourBlend < 1) {
-              camera.position.copy(smoothPos);
-            } else {
-              camera.position.copy(smoothPos);
-            }
-            controls.target.copy(smoothLook);
-            camera.lookAt(smoothLook);
+            tourDwell += dt;
+            var ang = dt * 0.055; /* 停靠期间极慢环视 */
+            var ox = camera.position.x - controls.target.x, oz = camera.position.z - controls.target.z;
+            var cs = Math.cos(ang), sn = Math.sin(ang);
+            camera.position.x = controls.target.x + ox * cs - oz * sn;
+            camera.position.z = controls.target.z + ox * sn + oz * cs;
+            camera.lookAt(controls.target);
+            if (tourDwell > TOUR_DWELL_S) goTourStop(tourStopIdx + 1);
           } else if (!fly) {
             controls.update();
           } else {

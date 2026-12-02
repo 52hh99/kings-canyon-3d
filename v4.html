@@ -34,16 +34,19 @@
       /* ---------- HUD ---------- */
       .hud{ position: fixed; z-index: 10; }
       .plate{
-        background: var(--panel); border: 1px solid rgba(255,255,255,.09);
+        background: linear-gradient(160deg, rgba(18,27,38,.92), rgba(9,15,23,.85));
+        border: 1px solid rgba(232,182,76,.22);
         border-radius: var(--radius); backdrop-filter: blur(8px);
-        box-shadow: 0 8px 28px rgba(0,0,0,.45);
+        box-shadow: 0 8px 28px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06);
       }
       #titlePlate{
         top: calc(10px + env(safe-area-inset-top)); left: 12px;
         padding: 9px 14px 10px; pointer-events: none; max-width: min(62vw, 340px);
+        border-left: 3px solid var(--gold);
       }
       #titlePlate h1{
         margin: 0; font-size: 19px; letter-spacing: .14em; font-weight: 800; line-height: 1.25;
+        text-shadow: 0 2px 10px rgba(0,0,0,.55);
       }
       #titlePlate h1 .accent{ color: var(--gold); }
       #titlePlate p{ margin: 3px 0 0; font-size: 12px; color: var(--ink-dim); letter-spacing: .04em; }
@@ -60,7 +63,7 @@
       }
       .hbtn:active{ transform: translateY(1px); }
       .hbtn .dot{ width: 8px; height: 8px; border-radius: 50%; background: #5b6b7a; flex: none; }
-      .hbtn.on{ border-color: var(--line); color: var(--gold); }
+      .hbtn.on{ border-color: var(--line); color: var(--gold); box-shadow: 0 0 0 1px rgba(232,182,76,.22), 0 6px 20px rgba(0,0,0,.4); }
       .hbtn.on .dot{ background: var(--gold); box-shadow: 0 0 8px var(--gold); }
       .hbtn svg{ width: 15px; height: 15px; flex: none; }
 
@@ -83,7 +86,7 @@
         background: rgba(255,255,255,.045); border: 1px solid transparent; font-size: 13.5px;
       }
       .loc-btn:hover{ background: rgba(255,255,255,.09); }
-      .loc-btn.active{ border-color: var(--line); background: rgba(232,182,76,.12); }
+      .loc-btn.active{ border-color: var(--line); background: rgba(232,182,76,.12); box-shadow: inset 3px 0 0 var(--gold); }
       .loc-btn .swatch{ width: 9px; height: 9px; border-radius: 2px; flex: none; box-shadow: 0 0 6px currentColor; }
       .loc-btn .sub{ margin-left: auto; font-size: 11px; color: var(--ink-dim); flex: none; }
 
@@ -92,11 +95,13 @@
         left: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); width: min(330px, calc(100vw - 24px));
         padding: 13px 15px 14px; transform: translateY(14px); opacity: 0; pointer-events: none;
         transition: transform .35s ease, opacity .35s ease;
+        border-left: 3px solid var(--gold);
       }
       #infoCard.show{ transform: none; opacity: 1; pointer-events: auto; }
       #infoCard .tag{
         display: inline-block; font-size: 11px; letter-spacing: .14em; padding: 2.5px 8px;
         border-radius: 4px; border: 1px solid var(--line); color: var(--gold); margin-bottom: 7px;
+        background: linear-gradient(90deg, rgba(232,182,76,.18), rgba(232,182,76,0));
       }
       #infoCard .tag.blue{ color: var(--blue); border-color: rgba(79,157,255,.45); }
       #infoCard .tag.red{ color: var(--red); border-color: rgba(255,95,82,.45); }
@@ -111,9 +116,10 @@
       /* ---------- 小地图 / 提示 / 状态 ---------- */
       #minimapWrap{
         right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); padding: 6px; line-height: 0;
+        border-color: var(--line);
       }
       #minimap{ width: 148px; height: 148px; border-radius: 6px; cursor: pointer; }
-      #minimapWrap .cap{ line-height: 1; font-size: 10.5px; color: var(--ink-dim); text-align: center; padding-top: 5px; letter-spacing: .2em; }
+      #minimapWrap .cap{ line-height: 1; font-size: 10.5px; color: var(--gold); text-align: center; padding-top: 5px; letter-spacing: .2em; }
       #hint{
         left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%);
         padding: 7px 14px; border-radius: 999px; font-size: 12px; color: var(--ink-dim);
@@ -127,6 +133,11 @@
         transition: opacity .4s ease, transform .4s ease; white-space: nowrap;
       }
       #tourToast.show{ opacity: 1; transform: translateX(-50%); }
+      #tourToast::before{
+        content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+        background: var(--gold); margin-right: 8px; vertical-align: 1px;
+        box-shadow: 0 0 8px var(--gold); animation: pulse 1.6s ease-in-out infinite;
+      }
 
       /* ---------- 加载 / 错误 ---------- */
       #loader{
