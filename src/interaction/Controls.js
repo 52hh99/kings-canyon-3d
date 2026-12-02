@@ -8,6 +8,7 @@
 
       var tourEnabled = !REDUCED;
       var touring = false;
+      var tourHoldUntil = 0; /* 阶段四补丁：手动接管后 12 秒内不自动重开观光 */
       var lastInteract = performance.now();
       var selectedId = null;
       var fly = null;
@@ -21,7 +22,7 @@
 
       function markInteract(){
         lastInteract = performance.now();
-        if (touring) { touring = false; controls.enabled = true; tourToast.classList.remove('show'); }
+        if (touring) { touring = false; controls.enabled = true; tourToast.classList.remove('show'); tourHoldUntil = performance.now() + 12000; }
       }
       renderer.domElement.addEventListener('pointerdown', markInteract);
       renderer.domElement.addEventListener('wheel', markInteract, { passive: true });

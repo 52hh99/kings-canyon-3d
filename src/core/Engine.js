@@ -91,7 +91,7 @@
           }
 
           /* 自动观光启停（阶段四：逐点停靠——飞抵停靠点后停留环视，到点飞下一处） */
-          if (!fly && tourEnabled && !touring && now - lastInteract > 6000) startTour(now);
+          if (!fly && tourEnabled && !touring && now - lastInteract > 6000 && now > tourHoldUntil) startTour(now);
           if (touring && !fly) {
             tourDwell += dt;
             var ang = dt * 0.055; /* 停靠期间极慢环视 */
