@@ -189,7 +189,7 @@
 
           if (typeof postOn !== 'undefined' && postOn && typeof composer !== 'undefined' && composer) composer.render();
           else renderer.render(scene, camera);
-          if (perfBadge) { perfCalls = renderer.info.render.calls; perfTris = renderer.info.render.triangles; renderer.info.reset(); } /* 阶段六：徽章统计在渲染后立即采集，避免被后期链重置 */
+          if (perfBadge) { if (renderer.info.autoReset) renderer.info.autoReset = false; perfCalls = renderer.info.render.calls; perfTris = renderer.info.render.triangles; renderer.info.reset(); } /* 阶段六：徽章统计在渲染后立即采集，避免被后期链重置；autoReset 必须等渲染器就绪后在此关闭（Engine 加载早于 Renderer） */
           if (!loaderDone) {
             loaderDone = true;
             document.getElementById('loader').classList.add('done');
@@ -200,7 +200,6 @@
       }
       /* 阶段五：性能徽章——地址带 ?perf=1 时显示（帧率/像素比/阴影档/draw call），供安卓真机长测自查，平时不出现 */
       if (/[?&]perf=1/.test(location.search)) {
-        renderer.info.autoReset = false; /* 阶段六：统计改为逐帧手动采集+重置，读数才准 */
         perfBadge = document.createElement('div');
         perfBadge.style.cssText = 'position:fixed;left:12px;top:118px;z-index:30;pointer-events:none;background:rgba(9,15,23,.85);border:1px solid rgba(232,182,76,.35);border-radius:8px;color:#eef3f8;font:12px/1.7 monospace;padding:6px 10px;white-space:pre;';
         document.body.appendChild(perfBadge);
