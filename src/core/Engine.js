@@ -1,5 +1,5 @@
 /* Engine.js — 引导、错误捕获、设备分级与主循环（王者峡谷 3D V4.0 模块化） */
-      var APP_VERSION = '4.0.0-dev';
+      var APP_VERSION = '4.0.0';
       console.log('王者峡谷 3D 交互版 v' + APP_VERSION);
       var errBox = document.getElementById('errBox');
       function showErr(msg){ errBox.style.display = 'block'; errBox.textContent = '出现问题：' + msg; }
@@ -36,6 +36,7 @@
       var shadowTimer = 0; /* 阶段三：阴影跟随节流计时 */
       /* 阶段五：帧时治理——长帧比例统计 + 降档热保护（10 分钟内降档 ≥3 次则永久压低像素比上限，防热机反复升降档） */
       var ftLong = 0, ftTotal = 0, downEvents = [], prCeil = PR_STEPS.length - 1;
+      var perfBadge = null, perfCalls = 0, perfTris = 0; /* 阶段六：徽章逐帧采集的渲染统计 */
       var qualityLockUntil = performance.now() + 6000;
       function fpsTick(dt){
         if (dt > 0) fpsEMA = fpsEMA * 0.95 + (1 / dt) * 0.05;
@@ -188,6 +189,7 @@
 
           if (typeof postOn !== 'undefined' && postOn && typeof composer !== 'undefined' && composer) composer.render();
           else renderer.render(scene, camera);
+          if (perfBadge) { perfCalls = renderer.info.render.calls; perfTris = renderer.info.render.triangles; renderer.info.reset(); } /* 阶段六：徽章统计在渲染后立即采集，避免被后期链重置 */
           if (!loaderDone) {
             loaderDone = true;
             document.getElementById('loader').classList.add('done');
@@ -198,15 +200,15 @@
       }
       /* 阶段五：性能徽章——地址带 ?perf=1 时显示（帧率/像素比/阴影档/draw call），供安卓真机长测自查，平时不出现 */
       if (/[?&]perf=1/.test(location.search)) {
-        var perfBadge = document.createElement('div');
+        renderer.info.autoReset = false; /* 阶段六：统计改为逐帧手动采集+重置，读数才准 */
+        perfBadge = document.createElement('div');
         perfBadge.style.cssText = 'position:fixed;left:12px;top:118px;z-index:30;pointer-events:none;background:rgba(9,15,23,.85);border:1px solid rgba(232,182,76,.35);border-radius:8px;color:#eef3f8;font:12px/1.7 monospace;padding:6px 10px;white-space:pre;';
         document.body.appendChild(perfBadge);
         setInterval(function(){
-          var info = renderer.info.render;
           perfBadge.textContent = 'FPS ' + Math.round(fpsEMA) +
             '\n像素比 ' + PR_STEPS[prIdx] + (prCeil < PR_STEPS.length - 1 ? '（热保护上限 ' + PR_STEPS[prCeil] + '）' : '') +
             '\n阴影档 ' + shadowLevel + ' · 后期 ' + (typeof postOn !== 'undefined' && postOn ? '开' : '关') +
-            '\ndraw call ' + info.calls + ' · 三角形 ' + Math.round(info.triangles / 1000) + 'k';
+            '\ndraw call ' + perfCalls + ' · 三角形 ' + Math.round(perfTris / 1000) + 'k';
         }, 500);
       }
       /* 启动调用已移至 index.html 引导脚本（全部模块加载完毕后执行） */
