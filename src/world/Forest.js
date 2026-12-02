@@ -83,6 +83,28 @@
       rocks.count = rp; rocks.instanceMatrix.needsUpdate = true;
       world.add(rocks);
 
+      /* 写实化：崖壁碎石（塌积）——专挑陡坡与河岸带落点，半埋、个头小，和大岩石拉开层次 */
+      var SCREE_N = TIER === 'low' ? 45 : 85;
+      var scree = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.9), MAT.rock, SCREE_N);
+      scree.castShadow = true;
+      var sp = 0; guard = 0;
+      while (sp < SCREE_N && guard++ < SCREE_N * 60) {
+        var sx = (rand() * 2 - 1) * (HALF - 5), sz = (rand() * 2 - 1) * (HALF - 5);
+        var sh = terrainH(sx, sz);
+        var sslope = Math.abs(terrainH(sx + 2, sz) - sh) + Math.abs(terrainH(sx, sz + 2) - sh);
+        var sdr = distToRiver(sx, sz);
+        if (!(sslope > 1.05 || (sdr > 8.5 && sdr < 15.5))) continue;
+        if (distToLane(sx, sz) < 7) continue;
+        if (Math.hypot(sx - BLUE_BASE.x, sz - BLUE_BASE.y) < 26 || Math.hypot(sx - RED_BASE.x, sz - RED_BASE.y) < 26) continue;
+        dummy.position.set(sx, sh - 0.25, sz);
+        dummy.scale.set(0.5 + rand() * 0.9, 0.4 + rand() * 0.6, 0.5 + rand() * 0.9);
+        dummy.rotation.set(rand() * 3, rand() * 3, rand() * 3);
+        dummy.updateMatrix();
+        scree.setMatrixAt(sp++, dummy.matrix);
+      }
+      scree.count = sp; scree.instanceMatrix.needsUpdate = true;
+      world.add(scree);
+
       /* 草地细节：实例化小草簇（v2.0，低档减量） */
       var TUFT_N = TIER === 'low' ? 120 : 260;
       var tufts = new THREE.InstancedMesh(new THREE.ConeGeometry(0.55, 1.6, 4), MAT.bush, TUFT_N);

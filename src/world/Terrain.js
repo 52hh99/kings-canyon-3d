@@ -31,32 +31,53 @@
       rim.position.y = -17.5;
       world.add(rim);
       /* 高度场地面：顶点位移 + 顶点色（草/岩/沙按坡度与高度混合） */
-      var TER_SEG = TIER === 'high' ? 220 : (TIER === 'medium' ? 160 : 110);
+      var TER_SEG = TIER === 'high' ? 256 : (TIER === 'medium' ? 176 : 110);
       var groundGeo = new THREE.PlaneGeometry(MAP, MAP, TER_SEG, TER_SEG);
       groundGeo.rotateX(-Math.PI / 2);
       (function displaceGround(){
         var pos = groundGeo.attributes.position;
         var colors = new Float32Array(pos.count * 3);
         var cGrass = new THREE.Color(0x59853f), cGrass2 = new THREE.Color(0x74a24e);
-        var cRock = new THREE.Color(0x7d786d), cSand = new THREE.Color(0x9a8a68), cHigh = new THREE.Color(0x86ac5e);
-        var c = new THREE.Color();
+        var cJungle = new THREE.Color(0x40642c), cDry = new THREE.Color(0x8f9c4e);
+        var cRock = new THREE.Color(0x7d786d), cRockDark = new THREE.Color(0x5d574e), cSand = new THREE.Color(0x9a8a68);
+        var cWet = new THREE.Color(0x655843), cHigh = new THREE.Color(0x86ac5e);
+        var c = new THREE.Color(), cRockMix = new THREE.Color();
+        /* 写实化：双层值噪声做斑块与边缘破碎，避免等高线式色带 */
+        function vnoise(x, z){ return Math.sin(x * 0.115 + Math.sin(z * 0.131) * 1.7) * Math.cos(z * 0.093 + Math.sin(x * 0.071) * 1.3); }
         for (var vi = 0; vi < pos.count; vi++) {
           var vx = pos.getX(vi), vz = pos.getZ(vi);
           var vh = terrainH(vx, vz);
           pos.setY(vi, vh);
           var slope = Math.abs(terrainH(vx + 2, vz) - vh) + Math.abs(terrainH(vx, vz + 2) - vh);
-          var nse = 0.5 + 0.5 * Math.sin(vx * 12.9898 + vz * 78.233);
-          c.copy(cGrass).lerp(cGrass2, nse);
-          if (vh > 4.2) c.lerp(cHigh, Math.min(1, (vh - 4.2) / 4));
-          if (vh < -2.2) c.lerp(cSand, Math.min(1, (-vh - 2.2) / 4));
+          var n1 = vnoise(vx, vz), n2 = vnoise(vx * 0.37 + 40, vz * 0.37 - 25), n3 = vnoise(vx * 0.53 - 60, vz * 0.53 + 33);
+          var grain = 0.5 + 0.5 * Math.sin(vx * 12.9898 + vz * 78.233);
+          /* 草地基底：大斑块色差 + 细颗粒 */
+          c.copy(cGrass).lerp(cGrass2, 0.5 + 0.5 * n1).lerp(cGrass2, grain * 0.18);
+          /* 植被过渡：低坡度中低海拔的野区深绿斑块、向阳高处的枯黄斑块 */
+          if (slope < 0.55 && vh > -1.2 && vh < 3.6 && n2 > 0.25) c.lerp(cJungle, Math.min(0.55, (n2 - 0.25) * 1.1));
+          if (slope < 0.7 && vh > 0.8 && n3 > 0.35) c.lerp(cDry, Math.min(0.45, (n3 - 0.35) * 0.9));
+          /* 高度过渡：阈值被噪声扰动，边缘呈自然破碎状 */
+          var hiEdge = 4.2 + n1 * 1.3;
+          if (vh > hiEdge) c.lerp(cHigh, Math.min(1, (vh - hiEdge) / 4));
+          var sandEdge = -2.2 + n1 * 1.0;
+          if (vh < sandEdge) c.lerp(cSand, Math.min(1, (sandEdge - vh) / 4));
+          /* 河岸湿痕：水位线（-3.6）上下一带压暗成湿沙/湿岩 */
+          var wetK = 1 - sstep(0.85, 1.7, Math.abs(vh + 3.55));
+          if (wetK > 0) c.lerp(cWet, wetK * 0.65);
+          /* 坡面岩石：深浅岩色斑驳 + 淡淡层理（按高度的微明暗带） */
           var rk = sstep(0.85, 1.9, slope);
-          if (rk > 0) c.lerp(cRock, rk);
+          if (rk > 0) {
+            cRockMix.copy(cRockDark).lerp(cRock, 0.5 + 0.5 * n2);
+            var strata = 1 + 0.07 * Math.sin(vh * 2.3 + n1 * 2.2);
+            cRockMix.r *= strata; cRockMix.g *= strata; cRockMix.b *= strata;
+            c.lerp(cRockMix, rk);
+          }
           colors[vi * 3] = c.r; colors[vi * 3 + 1] = c.g; colors[vi * 3 + 2] = c.b;
         }
         groundGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
         groundGeo.computeVertexNormals();
       })();
-      var ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ map: noiseTex(30, 40), vertexColors: true, roughness: 1, metalness: 0 }));
+      var ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ map: noiseTex(30, 40), bumpMap: BUMP_GROUND, bumpScale: 0.4, vertexColors: true, roughness: 1, metalness: 0 }));
       ground.receiveShadow = true;
       world.add(ground);
       /* 台座之外的远景地面与山影 */
