@@ -36,6 +36,7 @@
       var shadowTimer = 0; /* 阶段三：阴影跟随节流计时 */
       /* 阶段五：帧时治理——长帧比例统计 + 降档热保护（10 分钟内降档 ≥3 次则永久压低像素比上限，防热机反复升降档） */
       var ftLong = 0, ftTotal = 0, downEvents = [], prCeil = PR_STEPS.length - 1;
+      var qualityMode = 'auto'; /* 手动画质档（顶栏按钮）：auto 时治理器接管，手动档时治理器只统计不调档 */
       var perfBadge = null, perfCalls = 0, perfTris = 0; /* 阶段六：徽章逐帧采集的渲染统计 */
       var qualityLockUntil = performance.now() + 6000;
       function fpsTick(dt){
@@ -46,6 +47,7 @@
         qualityTimer = 0;
         var longRatio = ftTotal ? ftLong / ftTotal : 0;
         ftLong = 0; ftTotal = 0;
+        if (qualityMode !== 'auto') return; /* 手动档：治理器不干预 */
         if ((fpsEMA < 27 || longRatio > 0.35) && (prIdx > 0 || shadowLevel > 0)) {
           if (prIdx > 0) prIdx--; else shadowLevel--;
           upStreak = 0; qualityLockUntil = performance.now() + 4000;

@@ -31,6 +31,19 @@
         listBtn.classList.toggle('on', !hidden);
         listBtn.setAttribute('aria-pressed', String(!hidden));
       });
+      /* 画质按钮：自动→高→中→低→省电 循环；手动档定死画质、治理器不干预，切回自动即交还治理器 */
+      var qualityBtn = document.getElementById('qualityBtn');
+      var qualityLabel = document.getElementById('qualityLabel');
+      function setQualityBtn(){
+        qualityLabel.textContent = '画质：' + QUALITY_MODE_CN[qualityMode];
+        qualityBtn.classList.toggle('on', qualityMode !== 'auto');
+      }
+      qualityBtn.addEventListener('click', function(){
+        var i = QUALITY_MODES.indexOf(qualityMode);
+        qualityMode = QUALITY_MODES[(i + 1) % QUALITY_MODES.length];
+        setQualityBtn();
+        if (qualityMode === 'auto') applyQuality(); else applyQualityMode();
+      });
       if (window.innerWidth < 760) { locPanel.classList.add('hidden'); listBtn.classList.remove('on'); listBtn.setAttribute('aria-pressed', 'false'); }
       document.getElementById('infoClose').addEventListener('click', function(){
         infoCard.classList.remove('show'); selectedId = null;

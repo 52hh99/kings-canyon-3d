@@ -132,3 +132,13 @@
         if (typeof leaves !== 'undefined' && leaves) leaves.visible = !eco;
         if (typeof updatePostState === 'function') updatePostState(); /* 阶段三：后期链随画质档开关 */
       }
+      /* 手动画质档（顶栏「画质」按钮）：五档循环，手动档直接定死像素比/阴影，治理器不干预 */
+      var QUALITY_MODES = ['auto', 'high', 'mid', 'low', 'eco'];
+      var QUALITY_MODE_CN = { auto: '自动', high: '高', mid: '中', low: '低', eco: '省电' };
+      function applyQualityMode(){
+        if (qualityMode === 'high') { prIdx = PR_STEPS.length - 1; shadowLevel = 2; }
+        else if (qualityMode === 'mid') { prIdx = Math.min(1, PR_STEPS.length - 1); shadowLevel = 1; }
+        else if (qualityMode === 'low') { prIdx = 0; shadowLevel = 1; }
+        else if (qualityMode === 'eco') { prIdx = 0; shadowLevel = 0; }
+        applyQuality();
+      }

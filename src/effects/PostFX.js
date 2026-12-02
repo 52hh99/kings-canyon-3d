@@ -11,7 +11,8 @@
         }
       } catch (postErr) { composer = null; bloomPass = null; }
       function updatePostState(){
-        var eco = (typeof prIdx !== 'undefined' && prIdx === 0 && typeof shadowLevel !== 'undefined' && shadowLevel === 0);
+        var eco = (typeof prIdx !== 'undefined' && prIdx === 0 && typeof shadowLevel !== 'undefined' && shadowLevel === 0)
+          || (typeof qualityMode !== 'undefined' && (qualityMode === 'low' || qualityMode === 'eco')); /* 手动低/省电档强制关后期 */
         postOn = !!composer && TIER !== 'low' && !eco;
         if (composer) composer.setSize(window.innerWidth, window.innerHeight);
       }
