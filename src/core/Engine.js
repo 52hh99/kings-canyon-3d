@@ -34,19 +34,31 @@
       /* FPS 监测与自适应画质（v2.0）：每 2 秒评估，掉帧降档、流畅升档，变更后锁定 4 秒防抖 */
       var fpsEMA = 60, qualityTimer = 0, upStreak = 0;
       var shadowTimer = 0; /* 阶段三：阴影跟随节流计时 */
+      /* 阶段五：帧时治理——长帧比例统计 + 降档热保护（10 分钟内降档 ≥3 次则永久压低像素比上限，防热机反复升降档） */
+      var ftLong = 0, ftTotal = 0, downEvents = [], prCeil = PR_STEPS.length - 1;
       var qualityLockUntil = performance.now() + 6000;
       function fpsTick(dt){
         if (dt > 0) fpsEMA = fpsEMA * 0.95 + (1 / dt) * 0.05;
+        ftTotal++; if (dt > 0.025) ftLong++;
         qualityTimer += dt;
         if (qualityTimer < 2 || performance.now() < qualityLockUntil) return;
         qualityTimer = 0;
-        if (fpsEMA < 27 && (prIdx > 0 || shadowLevel > 0)) {
+        var longRatio = ftTotal ? ftLong / ftTotal : 0;
+        ftLong = 0; ftTotal = 0;
+        if ((fpsEMA < 27 || longRatio > 0.35) && (prIdx > 0 || shadowLevel > 0)) {
           if (prIdx > 0) prIdx--; else shadowLevel--;
           upStreak = 0; qualityLockUntil = performance.now() + 4000;
+          var nowMs = performance.now();
+          downEvents.push(nowMs);
+          downEvents = downEvents.filter(function(x){ return nowMs - x < 600000; });
+          if (downEvents.length >= 3 && prCeil > 0) {
+            prCeil--;
+            if (prIdx > prCeil) prIdx = prCeil;
+          }
           applyQuality();
-        } else if (fpsEMA > 55) {
+        } else if (fpsEMA > 55 && longRatio < 0.12) {
           upStreak++;
-          if (upStreak >= 3 && prIdx < PR_STEPS.length - 1) {
+          if (upStreak >= 3 && prIdx < Math.min(PR_STEPS.length - 1, prCeil)) {
             prIdx++; upStreak = 0; qualityLockUntil = performance.now() + 4000;
             applyQuality();
           }
@@ -159,7 +171,7 @@
           if (shadowTimer > 0.25) { shadowTimer = 0; if (typeof updateSunShadow === 'function') updateSunShadow(); } /* 阶段三阴影跟随 */
           riverSparkTex.offset.x += dt * 0.021;
           riverSpark.material.opacity = 0.26 + Math.sin(t * 1.8) * 0.08;
-          if (leaves.visible) {
+          if (typeof leaves !== 'undefined' && leaves && leaves.visible) { /* 阶段五：落叶延迟构建，未就绪时跳过 */
             var lp = leafGeo.attributes.position.array;
             for (var lf = 0; lf < LEAF_N; lf++) {
               lp[lf * 3 + 1] -= leafSpd[lf] * dt;
@@ -172,7 +184,7 @@
             }
             leafGeo.attributes.position.needsUpdate = true;
           }
-          points.rotation.y += dt * 0.006;
+          if (typeof points !== 'undefined' && points) points.rotation.y += dt * 0.006;
 
           if (typeof postOn !== 'undefined' && postOn && typeof composer !== 'undefined' && composer) composer.render();
           else renderer.render(scene, camera);
@@ -183,5 +195,18 @@
         } catch (err) {
           showErr(err && err.message || String(err));
         }
+      }
+      /* 阶段五：性能徽章——地址带 ?perf=1 时显示（帧率/像素比/阴影档/draw call），供安卓真机长测自查，平时不出现 */
+      if (/[?&]perf=1/.test(location.search)) {
+        var perfBadge = document.createElement('div');
+        perfBadge.style.cssText = 'position:fixed;left:12px;top:118px;z-index:30;pointer-events:none;background:rgba(9,15,23,.85);border:1px solid rgba(232,182,76,.35);border-radius:8px;color:#eef3f8;font:12px/1.7 monospace;padding:6px 10px;white-space:pre;';
+        document.body.appendChild(perfBadge);
+        setInterval(function(){
+          var info = renderer.info.render;
+          perfBadge.textContent = 'FPS ' + Math.round(fpsEMA) +
+            '\n像素比 ' + PR_STEPS[prIdx] + (prCeil < PR_STEPS.length - 1 ? '（热保护上限 ' + PR_STEPS[prCeil] + '）' : '') +
+            '\n阴影档 ' + shadowLevel + ' · 后期 ' + (typeof postOn !== 'undefined' && postOn ? '开' : '关') +
+            '\ndraw call ' + info.calls + ' · 三角形 ' + Math.round(info.triangles / 1000) + 'k';
+        }, 500);
       }
       /* 启动调用已移至 index.html 引导脚本（全部模块加载完毕后执行） */
