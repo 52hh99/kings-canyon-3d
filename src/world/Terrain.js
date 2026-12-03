@@ -39,8 +39,8 @@
         var colors = new Float32Array(pos.count * 3);
         var cGrass = new THREE.Color(0x59853f), cGrass2 = new THREE.Color(0x74a24e);
         var cJungle = new THREE.Color(0x40642c), cDry = new THREE.Color(0x8f9c4e);
-        var cRock = new THREE.Color(0x7d786d), cRockDark = new THREE.Color(0x5d574e), cSand = new THREE.Color(0x9a8a68);
-        var cWet = new THREE.Color(0x655843), cHigh = new THREE.Color(0x86ac5e);
+        var cRock = new THREE.Color(0x7d786d), cRockDark = new THREE.Color(0x4e4940), cSand = new THREE.Color(0x9a8a68);
+        var cWet = new THREE.Color(0x57492f), cHigh = new THREE.Color(0x86ac5e);
         var c = new THREE.Color(), cRockMix = new THREE.Color();
         /* 写实化：双层值噪声做斑块与边缘破碎，避免等高线式色带 */
         function vnoise(x, z){ return Math.sin(x * 0.115 + Math.sin(z * 0.131) * 1.7) * Math.cos(z * 0.093 + Math.sin(x * 0.071) * 1.3); }
@@ -52,23 +52,23 @@
           var n1 = vnoise(vx, vz), n2 = vnoise(vx * 0.37 + 40, vz * 0.37 - 25), n3 = vnoise(vx * 0.53 - 60, vz * 0.53 + 33);
           var grain = 0.5 + 0.5 * Math.sin(vx * 12.9898 + vz * 78.233);
           /* 草地基底：大斑块色差 + 细颗粒 */
-          c.copy(cGrass).lerp(cGrass2, 0.5 + 0.5 * n1).lerp(cGrass2, grain * 0.18);
-          /* 植被过渡：低坡度中低海拔的野区深绿斑块、向阳高处的枯黄斑块 */
-          if (slope < 0.55 && vh > -1.2 && vh < 3.6 && n2 > 0.25) c.lerp(cJungle, Math.min(0.55, (n2 - 0.25) * 1.1));
-          if (slope < 0.7 && vh > 0.8 && n3 > 0.35) c.lerp(cDry, Math.min(0.45, (n3 - 0.35) * 0.9));
+          c.copy(cGrass).lerp(cGrass2, 0.5 + 0.5 * n1).lerp(cGrass2, grain * 0.28);
+          /* 植被过渡（加强版）：野区深绿斑块与向阳枯黄斑块，门槛放低、浓度拉高，确保近景可见 */
+          if (slope < 0.75 && vh > -1.5 && vh < 4.2 && n2 > 0.08) c.lerp(cJungle, Math.min(0.8, (n2 - 0.08) * 1.5));
+          if (slope < 0.8 && vh > 0.4 && n3 > 0.12) c.lerp(cDry, Math.min(0.65, (n3 - 0.12) * 1.2));
           /* 高度过渡：阈值被噪声扰动，边缘呈自然破碎状 */
           var hiEdge = 4.2 + n1 * 1.3;
           if (vh > hiEdge) c.lerp(cHigh, Math.min(1, (vh - hiEdge) / 4));
           var sandEdge = -2.2 + n1 * 1.0;
           if (vh < sandEdge) c.lerp(cSand, Math.min(1, (sandEdge - vh) / 4));
-          /* 河岸湿痕：水位线（-3.6）上下一带压暗成湿沙/湿岩 */
-          var wetK = 1 - sstep(0.85, 1.7, Math.abs(vh + 3.55));
-          if (wetK > 0) c.lerp(cWet, wetK * 0.65);
+          /* 河岸湿痕（加强版）：水位线（-3.6）上下约 3 米带压暗成湿沙/湿岩 */
+          var wetK = 1 - sstep(1.7, 3.4, Math.abs(vh + 3.55));
+          if (wetK > 0) c.lerp(cWet, wetK * 0.85);
           /* 坡面岩石：深浅岩色斑驳 + 淡淡层理（按高度的微明暗带） */
           var rk = sstep(0.85, 1.9, slope);
           if (rk > 0) {
             cRockMix.copy(cRockDark).lerp(cRock, 0.5 + 0.5 * n2);
-            var strata = 1 + 0.07 * Math.sin(vh * 2.3 + n1 * 2.2);
+            var strata = 1 + 0.17 * Math.sin(vh * 1.5 + n1 * 2.2);
             cRockMix.r *= strata; cRockMix.g *= strata; cRockMix.b *= strata;
             c.lerp(cRockMix, rk);
           }
