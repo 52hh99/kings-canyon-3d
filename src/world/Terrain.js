@@ -61,9 +61,6 @@
           if (vh > hiEdge) c.lerp(cHigh, Math.min(1, (vh - hiEdge) / 4));
           var sandEdge = -2.2 + n1 * 1.0;
           if (vh < sandEdge) c.lerp(cSand, Math.min(1, (sandEdge - vh) / 4));
-          /* 河岸湿痕（加强版）：水位线（-3.6）上下约 3 米带压暗成湿沙/湿岩 */
-          var wetK = 1 - sstep(1.7, 3.4, Math.abs(vh + 3.55));
-          if (wetK > 0) c.lerp(cWet, wetK * 0.85);
           /* 坡面岩石：深浅岩色斑驳 + 淡淡层理（按高度的微明暗带） */
           var rk = sstep(0.85, 1.9, slope);
           if (rk > 0) {
@@ -72,6 +69,9 @@
             cRockMix.r *= strata; cRockMix.g *= strata; cRockMix.b *= strata;
             c.lerp(cRockMix, rk);
           }
+          /* 河岸湿痕（修复版）：必须最后叠加——此前湿痕先画、被陡坡岩石着色（权重 100%）整段盖掉 */
+          var wetK = 1 - sstep(1.7, 3.4, Math.abs(vh + 3.55));
+          if (wetK > 0) c.lerp(cWet, wetK * 0.85);
           colors[vi * 3] = c.r; colors[vi * 3 + 1] = c.g; colors[vi * 3 + 2] = c.b;
         }
         groundGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
