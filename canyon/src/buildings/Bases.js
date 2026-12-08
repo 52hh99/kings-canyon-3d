@@ -37,22 +37,20 @@
         world.add(g);
         return g;
       }
-      /* 基地大门（V4.0）：双柱 + 横梁 + 队徽，横跨中路出口 */
+      /* 基地大门（V4.5）：改 2.5D 立绘——石门广告牌精灵（蓝/红水晶徽记版），横跨中路出口；精灵恒朝镜头，不再需要朝向旋转 */
       function buildGate(team, base){
         var g = new THREE.Group();
         var isBlue = team === 'blue';
         var dirx = -Math.sign(base.x), dirz = -Math.sign(base.y);
         var px = base.x + dirx * 30, pz = base.y + dirz * 30;
-        /* 阶段二：双柱合并、柱帽+横梁合并（6→3 网格） */
-        g.add(Kit.mesh([ Kit.part(Kit.box(1.8, 8.6, 1.8), -5.4, 4.3, 0),
-                         Kit.part(Kit.box(1.8, 8.6, 1.8), 5.4, 4.3, 0) ], MAT.stoneDark, true, false));
-        g.add(Kit.mesh([ Kit.part(Kit.cone(1.7, 1.8, 4), -5.4, 9.4, 0),
-                         Kit.part(Kit.cone(1.7, 1.8, 4), 5.4, 9.4, 0),
-                         Kit.part(Kit.box(13.4, 1.5, 2.1), 0, 8.2, 0) ], MAT.stone, true, false));
-        var emblem = new THREE.Mesh(new THREE.CircleGeometry(1.9, 20), isBlue ? MAT.blueGlow : MAT.redGlow);
-        emblem.position.set(0, 8.2, 1.08); g.add(emblem);
+        var gateTex = new THREE.TextureLoader().load(window.BOSS_ART[isBlue ? 'gateBlue' : 'gateRed']);
+        gateTex.colorSpace = THREE.SRGBColorSpace;
+        var gateSpr = new THREE.Sprite(new THREE.SpriteMaterial({ map: gateTex, transparent: true, alphaTest: 0.05 }));
+        gateSpr.center.set(0.5, 0);
+        var gateH = 12.5;
+        gateSpr.scale.set(gateH * (isBlue ? 0.773 : 0.743), gateH, 1);
+        g.add(gateSpr);
         g.position.set(px, terrainH(px, pz) - 0.4, pz);
-        g.rotation.y = Math.atan2(dirx, dirz);
         world.add(g);
       }
       buildGate('blue', BLUE_BASE);
