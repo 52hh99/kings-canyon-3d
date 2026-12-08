@@ -36,17 +36,15 @@
         var ringM = new THREE.Mesh(new THREE.TorusGeometry(13.4, 0.55, 8, 40), isBlue ? MAT.blueGlow : MAT.redGlow);
         ringM.rotation.x = Math.PI / 2; ringM.position.y = 1.7; g.add(ringM);
         animSpin.push({ mesh: ringM, speed: 0.4 });
-        var cry = new THREE.Mesh(new THREE.OctahedronGeometry(4.6), isBlue ? MAT.blueGlow : MAT.redGlow);
-        cry.scale.y = 1.45; cry.position.y = 11.5; cry.castShadow = true; g.add(cry);
-        animCrystals.push({ mesh: cry, baseY: 11.5, phase: Math.random() * 6 });
-        for (var sh = 0; sh < 4; sh++) {
-          var sa = sh * Math.PI / 2 + 0.4;
-          var shard = new THREE.Mesh(new THREE.OctahedronGeometry(1.5 + (sh % 2) * 0.5), isBlue ? MAT.blueGlow : MAT.redGlow);
-          shard.scale.y = 1.6;
-          shard.position.set(Math.cos(sa) * 7.2, 6.4 + (sh % 2) * 1.6, Math.sin(sa) * 7.2);
-          shard.castShadow = true; g.add(shard);
-          animCrystals.push({ mesh: shard, baseY: shard.position.y, phase: Math.random() * 6 });
-        }
+        /* V4.2：主晶簇改 2.5D 立绘（蓝/红水晶），台座/符文环/光源/出生泉保留 */
+        var ctex = new THREE.TextureLoader().load(window.BOSS_ART[isBlue ? 'crystalBlue' : 'crystalRed']);
+        ctex.colorSpace = THREE.SRGBColorSpace;
+        var cspr = new THREE.Sprite(new THREE.SpriteMaterial({ map: ctex, transparent: true, alphaTest: 0.05 }));
+        cspr.center.set(0.5, 0);
+        var cH = 14;
+        cspr.scale.set(cH * (isBlue ? 0.77 : 0.804), cH, 1);
+        cspr.position.y = 5.2;
+        g.add(cspr);
         var ring2 = new THREE.Mesh(new THREE.TorusGeometry(10.6, 0.34, 8, 40), isBlue ? MAT.blueGlow : MAT.redGlow);
         ring2.rotation.x = Math.PI / 2; ring2.position.y = 1.75; g.add(ring2);
         animSpin.push({ mesh: ring2, speed: -0.28 });

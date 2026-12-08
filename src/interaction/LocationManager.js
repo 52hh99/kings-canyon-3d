@@ -96,6 +96,7 @@
         var beamH = l.major ? 30 : 20;
         var beam = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.5, beamH, 10, 1, true), beamMat);
         beam.position.y = beamH / 2; beam.renderOrder = 3; g.add(beam);
+        if (['pit-zhuzai', 'pit-baojun', 'buff-blue-b', 'buff-blue-r', 'buff-red-b', 'buff-red-r'].indexOf(l.id) >= 0) beam.visible = false; /* V4.2：野怪点关导航光柱，免得压住立绘 */
         var gemMat = new THREE.MeshStandardMaterial({ color: l.color, emissive: l.color, emissiveIntensity: 1.5, roughness: 0.25, flatShading: true });
         var gem = new THREE.Mesh(new THREE.OctahedronGeometry(l.major ? 1.9 : 1.35), gemMat);
         gem.position.y = l.major ? 21 : 14.5; g.add(gem);

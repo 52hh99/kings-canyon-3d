@@ -25,6 +25,7 @@
         tex.colorSpace = THREE.SRGBColorSpace;
         var spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, alphaTest: 0.05 }));
         spr.center.set(0.5, 0);
+        spr.position.y = 3.0; /* V4.2：抬到水面线，免得下缘被水面齐切 */
         var sH = isDragon ? 12.4 : 10.5;
         var sW = sH * (isDragon ? 0.503 : 1.052);
         spr.scale.set(sW, sH, 1);
@@ -87,8 +88,8 @@
         gspr.scale.set(gH * (b.kind === 'blue' ? 0.538 : 0.504), gH, 1);
         golem.add(gspr);
         var gem = new THREE.Mesh(new THREE.OctahedronGeometry(1.35), b.kind === 'blue' ? MAT.blueGlow : MAT.redGlow);
-        gem.position.y = 10.6; golem.add(gem);
-        animCrystals.push({ mesh: gem, baseY: 10.6, phase: Math.random() * 6 });
+        gem.position.y = 12.4; golem.add(gem); /* V4.2：宝石抬高，不挡立绘的头 */
+        animCrystals.push({ mesh: gem, baseY: 12.4, phase: Math.random() * 6 });
         [-4.6, 4.6].forEach(function(off){
           var mini = new THREE.Mesh(new THREE.OctahedronGeometry(0.85), b.kind === 'blue' ? MAT.blueGlow : MAT.redGlow);
           mini.scale.y = 1.5;
