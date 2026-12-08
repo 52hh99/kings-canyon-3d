@@ -2,8 +2,8 @@
       var APP_VERSION = '4.0.0';
       console.log('王者峡谷 3D 交互版 v' + APP_VERSION);
       var errBox = document.getElementById('errBox');
-      function showErr(msg){ errBox.style.display = 'block'; errBox.style.whiteSpace = 'pre-wrap'; errBox.style.fontSize = '11px'; errBox.textContent = '出现问题：' + msg; }
-      window.addEventListener('error', function(e){ showErr((e.message || '未知错误') + '\n@ ' + (e.filename || '') + ':' + (e.lineno || '') + ':' + (e.colno || '') + '\n' + ((e.error && e.error.stack) || '')); });
+      function showErr(msg){ errBox.style.display = 'block'; errBox.textContent = '出现问题：' + msg; }
+      window.addEventListener('error', function(e){ showErr(e.message || '未知错误'); });
       window.addEventListener('unhandledrejection', function(e){ showErr('异步错误：' + (e.reason && e.reason.message || e.reason)); });
 
       if (!window.THREE) { showErr('Three.js 未能加载。'); throw new Error('Three.js missing'); } /* 模块化：顶层不能用 return，改抛错 */
@@ -198,7 +198,7 @@
             document.getElementById('loader').classList.add('done');
           }
         } catch (err) {
-          showErr((err && err.message || String(err)) + '\n' + (err && err.stack || ''));
+          showErr(err && err.message || String(err));
         }
       }
       /* 阶段五：性能徽章——地址带 ?perf=1 时显示（帧率/像素比/阴影档/draw call），供安卓真机长测自查，平时不出现 */
