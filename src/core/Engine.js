@@ -155,7 +155,8 @@
             var isSel = mk.loc.id === selectedId;
             mk.gem.scale.setScalar(isSel ? 1.45 : 1);
           }
-          for (var n = 0; n < minions.length; n++) {
+          if (window.__battleTick) { window.__battleTick(dt, t); } /* 玩法：兵线对战开启时由 Gameplay 接管小兵 */
+          else for (var n = 0; n < minions.length; n++) {
             var mn = minions[n];
             var speed = mn.team === 'blue' ? 0.016 : -0.016;
             mn.t += speed * dt * (REDUCED ? 0.4 : 1);

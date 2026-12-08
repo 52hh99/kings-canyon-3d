@@ -192,6 +192,49 @@
         #loader .gem{ animation: none; }
         #infoCard{ transition: none; }
       }
+      /* ---------- 玩法（V4.1：打野怪 / 兵线对战 / 竞速环线） ---------- */
+      #playBar{
+        top: calc(112px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+        display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
+      }
+      #bossBar{
+        left: 50%; bottom: calc(54px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(10px);
+        width: min(430px, calc(100vw - 24px)); padding: 10px 14px 11px; opacity: 0; pointer-events: none;
+        transition: opacity .3s ease, transform .3s ease;
+      }
+      #bossBar.show{ opacity: 1; transform: translateX(-50%); }
+      #bossBar .bname{ font-size: 14px; font-weight: 700; letter-spacing: .08em; display: flex; justify-content: space-between; }
+      #bossBar .bname .gold{ color: var(--gold); font-weight: 700; }
+      .hpbar{ height: 9px; border-radius: 99px; background: rgba(255,255,255,.12); margin: 6px 0 7px; overflow: hidden; }
+      .hpbar i{ display: block; height: 100%; border-radius: 99px; transition: width .18s ease; }
+      #bossHpFill{ background: linear-gradient(90deg, #8b5cf6, #c084fc); }
+      #bossBar.baojun #bossHpFill{ background: linear-gradient(90deg, #d97706, #fbbf24); }
+      .prow{ display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-dim); }
+      .prow .hpbar{ flex: 1; margin: 0; height: 7px; }
+      #playerHpFill{ background: linear-gradient(90deg, #22c55e, #86efac); }
+      #raceHud{
+        top: calc(158px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%) translateY(-6px);
+        padding: 7px 16px; border-radius: 999px; font-size: 13px; letter-spacing: .06em; color: var(--gold);
+        background: var(--panel); border: 1px solid var(--line); opacity: 0; pointer-events: none;
+        transition: opacity .3s ease, transform .3s ease; white-space: nowrap;
+      }
+      #raceHud.show{ opacity: 1; transform: translateX(-50%); }
+      #gameToast{
+        left: 50%; top: 21%; transform: translateX(-50%) scale(.92); z-index: 40;
+        padding: 10px 22px; border-radius: 12px; font-size: 17px; font-weight: 800; letter-spacing: .1em; color: var(--gold);
+        background: var(--panel); border: 1px solid var(--line); opacity: 0; pointer-events: none;
+        transition: opacity .25s ease, transform .25s ease; white-space: nowrap;
+        box-shadow: 0 10px 34px rgba(0,0,0,.5);
+      }
+      #gameToast.show{ opacity: 1; transform: translateX(-50%) scale(1); }
+      #dmgLayer{ position: fixed; inset: 0; pointer-events: none; z-index: 35; overflow: hidden; }
+      .dmg-num{
+        position: absolute; font-weight: 800; font-size: 21px; color: #fff;
+        text-shadow: 0 2px 8px rgba(0,0,0,.7); animation: dmgfloat .9s ease-out forwards; letter-spacing: .03em;
+      }
+      .dmg-num.crit{ font-size: 30px; color: var(--gold); }
+      @keyframes dmgfloat{ 0%{ opacity: 0; transform: translateY(6px) scale(.8); } 18%{ opacity: 1; transform: translateY(0) scale(1.08); } 100%{ opacity: 0; transform: translateY(-52px) scale(1); } }
+      #hurtFlash{ position: fixed; inset: 0; pointer-events: none; z-index: 34; opacity: 0; background: radial-gradient(ellipse at center, transparent 55%, rgba(220,38,38,.45) 100%); transition: opacity .15s ease; }
     </style>
   </head>
   <body>
@@ -224,6 +267,23 @@
       <button class="hbtn" data-view="pit">主宰坑</button>
       <button class="hbtn" data-view="red">红方基地</button>
     </div>
+
+    <div class="hud" id="playBar">
+      <button class="hbtn" id="btnHunt" aria-pressed="false" title="开启后点击主宰或暴君本体进行攻击">打野怪</button>
+      <button class="hbtn" id="btnBattle" aria-pressed="false" title="红蓝小兵三路真实对战：交战、击杀、重生">兵线对战</button>
+      <button class="hbtn" id="btnRace" aria-pressed="false" title="沿观光环线依次穿过 8 个金色光圈计时竞速">竞速环线</button>
+    </div>
+
+    <div class="hud plate" id="bossBar">
+      <div class="bname"><span id="bossName">主宰</span><span class="gold" id="goldText">金币 0</span></div>
+      <div class="hpbar"><i id="bossHpFill" style="width:100%"></i></div>
+      <div class="prow"><span>你</span><div class="hpbar"><i id="playerHpFill" style="width:100%"></i></div><span id="bossHint">点击野怪攻击</span></div>
+    </div>
+
+    <div class="hud" id="raceHud">竞速环线 · 飞向第 1 个光圈开始计时</div>
+    <div class="hud" id="gameToast"></div>
+    <div id="dmgLayer"></div>
+    <div id="hurtFlash"></div>
 
     <div class="hud plate" id="locPanel">
       <header><span>峡谷导航</span><span>点选直达</span></header>
@@ -273,6 +333,7 @@
     <script src="src/ui/LocationPanel.js?v=20261203b"></script>
     <script src="src/interaction/Controls.js?v=20261203b"></script>
     <script src="src/interaction/Camera.js?v=20261203b"></script>
+    <script src="src/gameplay/Gameplay.js?v=20261208a"></script>
     <script src="src/effects/PostFX.js?v=20261203b"></script>
     <script>
       /* 引导：全部模块加载完毕后启动主循环 */
