@@ -15,56 +15,27 @@
         }
         return true;
       }
-      /* 树木：实例化 */
+      /* 树木（V4.5）：改 2.5D 立绘——广告牌精灵；落点序列与原实例化版完全一致（同样的种子与抽数顺序，后面的岩石/草簇位置不变） */
       var TREE_N = 150;
-      var trunkGeo = new THREE.CylinderGeometry(0.55, 0.85, 3.4, 5);
-      var canopyGeo = new THREE.IcosahedronGeometry(3.1, 0);
-      var trunks = new THREE.InstancedMesh(trunkGeo, MAT.trunk, TREE_N);
-      var canopies = new THREE.InstancedMesh(canopyGeo, MAT.leaf, TREE_N);
-      var canopies2 = new THREE.InstancedMesh(canopyGeo, MAT.leaf2, TREE_N);
-      trunks.castShadow = true; canopies.castShadow = true; canopies2.castShadow = true;
       var dummy = new THREE.Object3D();
-      var placed = 0, guard = 0, half2 = 0;
+      var treeTex = new THREE.TextureLoader().load(window.BOSS_ART.tree);
+      treeTex.colorSpace = THREE.SRGBColorSpace;
+      var treeSprMat = new THREE.SpriteMaterial({ map: treeTex, transparent: true, alphaTest: 0.05 });
+      var placed = 0, guard = 0;
       while (placed < TREE_N && guard++ < 4000) {
         var tx = (rand() * 2 - 1) * (HALF - 4), tz = (rand() * 2 - 1) * (HALF - 4);
         if (!spotOK(tx, tz, 10.5, 13.5)) continue;
         var s = 0.75 + rand() * 0.8;
-        dummy.position.set(tx, terrainH(tx, tz) + 1.7 * s - 0.3, tz);
-        dummy.scale.setScalar(s);
-        dummy.rotation.set(0, rand() * 6.28, 0);
-        dummy.updateMatrix();
-        trunks.setMatrixAt(placed, dummy.matrix);
-        dummy.position.y = terrainH(tx, tz) + (3.4 + 2.4) * s - 0.3;
-        dummy.updateMatrix();
-        if (placed % 2 === 0) { canopies.setMatrixAt(half2, dummy.matrix); }
-        else { canopies2.setMatrixAt(half2, dummy.matrix); half2++; if (placed % 2 === 0) {} }
-        if (placed % 2 === 0) half2 = Math.max(half2, (placed / 2) + 1);
+        rand(); /* 原版此处抽的是树干旋转角，立绘不需朝向，保留抽数维持序列一致 */
+        var tspr = new THREE.Sprite(treeSprMat);
+        tspr.center.set(0.5, 0);
+        var tH = 9.8 * s;
+        tspr.scale.set(tH * 0.536, tH, 1);
+        tspr.position.set(tx, terrainH(tx, tz) - 0.35, tz);
+        world.add(tspr);
         placed++;
       }
-      /* 修正双色树冠计数：重填一遍更稳妥 */
-      trunks.count = placed; canopies.count = 0; canopies2.count = 0;
-      (function refillCanopies(){
-        seed = 987654321;
-        var idx = 0, g2 = 0, c1 = 0, c2 = 0;
-        var mats = [];
-        /* 直接复用 trunks 的矩阵推导树冠位置 */
-        var m = new THREE.Matrix4(), pos = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
-        for (var i = 0; i < placed; i++) {
-          trunks.getMatrixAt(i, m);
-          m.decompose(pos, q, sc);
-          dummy.position.set(pos.x, pos.y + 4.1 * sc.x, pos.z);
-          dummy.quaternion.copy(q);
-          dummy.scale.copy(sc);
-          dummy.updateMatrix();
-          if (i % 2 === 0) canopies.setMatrixAt(c1++, dummy.matrix);
-          else canopies2.setMatrixAt(c2++, dummy.matrix);
-        }
-        canopies.count = c1; canopies2.count = c2;
-        canopies.instanceMatrix.needsUpdate = true;
-        canopies2.instanceMatrix.needsUpdate = true;
-      })();
-      trunks.instanceMatrix.needsUpdate = true;
-      world.add(trunks); world.add(canopies); world.add(canopies2);
+      seed = 987654321; /* 原版 refillCanopies 在此处重置种子，岩石/碎石/草簇的落点由此开始，保持不变 */
 
       /* 岩石：实例化 */
       var ROCK_N = 42;
@@ -130,18 +101,17 @@
         [-16, 4], [16, -4], [-4, -16], [4, 16],
         [-62, 20], [62, -20], [-20, -62], [20, 62], [-58, 52], [58, -52]
       ];
-      var bushMat = MAT.bush;
+      var bushTex = new THREE.TextureLoader().load(window.BOSS_ART.bush);
+      bushTex.colorSpace = THREE.SRGBColorSpace;
+      var bushSprMat = new THREE.SpriteMaterial({ map: bushTex, transparent: true, alphaTest: 0.05 });
       bushSpots.forEach(function(p, bi){
-        if (distToRiver(p[0], p[1]) < 12.5 && !(bi < 4)) { /* 靠河的保留前四处 */ }
         var cluster = new THREE.Group();
-        /* 阶段二：每簇 5 个草锥合并为 1 个网格（轻摆动画仍按簇） */
-        var bushParts = [];
-        for (var i = 0; i < 5; i++) {
-          bushParts.push(Kit.part(new THREE.ConeGeometry(1.5 + rand() * 0.9, 3.4 + rand() * 1.8, 5),
-            (rand() * 2 - 1) * 2.6, 1.8, (rand() * 2 - 1) * 2.6,
-            { rx: (rand() - 0.5) * 0.35, ry: rand() * 3, rz: (rand() - 0.5) * 0.35 }));
-        }
-        cluster.add(Kit.mesh(bushParts, bushMat, true, false));
+        /* V4.5：草丛改 2.5D 立绘精灵（原为 5 个草锥合并网格）；轻摆动画仍按簇挂在组上 */
+        var bspr = new THREE.Sprite(bushSprMat);
+        bspr.center.set(0.5, 0);
+        var bH = 5.2;
+        bspr.scale.set(bH * 1.16, bH, 1);
+        cluster.add(bspr);
         cluster.position.set(p[0], terrainH(p[0], p[1]) - 0.2, p[1]);
         animSways.push({ g: cluster, phase: bi * 1.3 });
         world.add(cluster);
