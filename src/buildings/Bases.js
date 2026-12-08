@@ -66,8 +66,8 @@
           darkParts.push(Kit.part(Kit.box(3.4, 0.9, 1.5), 0, 6.3, -8.6, { rx: 0.35 }));
           darkParts.push(Kit.part(Kit.cone(0.58, 2.4, 5), 1.05, 3.2, -11.0, { rx: Math.PI }));
           darkParts.push(Kit.part(Kit.cone(0.58, 2.4, 5), -1.05, 3.2, -11.0, { rx: Math.PI }));
-          darkParts.push(Kit.part(Kit.cone(0.5, 2.2, 5), 1.4, 4.0, -10.95));
-          darkParts.push(Kit.part(Kit.cone(0.5, 2.2, 5), -1.4, 4.0, -10.95));
+          darkParts.push(Kit.part(Kit.cone(0.5, 2.3, 5), 1.55, 4.05, -11.2, { rz: -0.12 }));
+          darkParts.push(Kit.part(Kit.cone(0.5, 2.3, 5), -1.55, 4.05, -11.2, { rz: 0.12 }));
           darkParts.push(Kit.part(Kit.cone(0.85, 3.4, 6), 3.3, 6.2, -7.6, { rz: -1.15, rx: -0.35 }));
           darkParts.push(Kit.part(Kit.cone(0.85, 3.4, 6), -3.3, 6.2, -7.6, { rz: 1.15, rx: -0.35 }));
           darkParts.push(Kit.part(Kit.box(4.6, 0.7, 2.6), 0, 8.05, -0.8, { rx: 0.15 }));
