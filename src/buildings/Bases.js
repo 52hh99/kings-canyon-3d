@@ -84,8 +84,8 @@
         gtex.colorSpace = THREE.SRGBColorSpace;
         var gspr = new THREE.Sprite(new THREE.SpriteMaterial({ map: gtex, transparent: true, alphaTest: 0.05 }));
         gspr.center.set(0.5, 0);
-        var gH = 9.4;
-        gspr.scale.set(gH * (b.kind === 'blue' ? 0.538 : 0.504), gH, 1);
+        var gH = b.kind === 'blue' ? 9.2 : 9.4; /* V4.3：蓝 BUFF 本体换成黄色小胖立绘（用户供图抠图，宽高比 0.93） */
+        gspr.scale.set(gH * (b.kind === 'blue' ? 0.93 : 0.504), gH, 1);
         golem.add(gspr);
         var gem = new THREE.Mesh(new THREE.OctahedronGeometry(1.35), b.kind === 'blue' ? MAT.blueGlow : MAT.redGlow);
         gem.position.y = 12.4; golem.add(gem); /* V4.2：宝石抬高，不挡立绘的头 */
