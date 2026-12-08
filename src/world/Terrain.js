@@ -40,7 +40,7 @@
         var cGrass = new THREE.Color(0x59853f), cGrass2 = new THREE.Color(0x74a24e);
         var cJungle = new THREE.Color(0x40642c), cDry = new THREE.Color(0xb39b45);
         var cRock = new THREE.Color(0x7d786d), cRockDark = new THREE.Color(0x4e4940), cSand = new THREE.Color(0x9a8a68);
-        var cWet = new THREE.Color(0x2e2113), cHigh = new THREE.Color(0x86ac5e);
+        var cWet = new THREE.Color(0x36281a), cHigh = new THREE.Color(0x86ac5e);
         var c = new THREE.Color(), cRockMix = new THREE.Color();
         /* 写实化：双层值噪声做斑块与边缘破碎，避免等高线式色带 */
         function vnoise(x, z){ return Math.sin(x * 0.115 + Math.sin(z * 0.131) * 1.7) * Math.cos(z * 0.093 + Math.sin(x * 0.071) * 1.3); }
@@ -49,7 +49,7 @@
           var vh = terrainH(vx, vz);
           pos.setY(vi, vh);
           var slope = Math.abs(terrainH(vx + 2, vz) - vh) + Math.abs(terrainH(vx, vz + 2) - vh);
-          var n1 = vnoise(vx, vz), n2 = vnoise(vx * 0.37 + 40, vz * 0.37 - 25), n3 = vnoise(vx * 0.53 - 60, vz * 0.53 + 33);
+          var n1 = vnoise(vx, vz), n2 = vnoise(vx * 0.37 + 40, vz * 0.37 - 25), n3 = vnoise(vx * 2.3 + 17, vz * 2.3 - 9);
           var grain = 0.5 + 0.5 * Math.sin(vx * 12.9898 + vz * 78.233);
           /* 草地基底：大斑块色差 + 细颗粒 */
           c.copy(cGrass).lerp(cGrass2, 0.5 + 0.5 * n1).lerp(cGrass2, grain * 0.28);
@@ -57,7 +57,7 @@
           var nFine = vnoise(vx * 2.3 + 11, vz * 2.3 - 7);
           var mottle = 0.72 + 0.5 * (0.5 + 0.5 * nFine);
           if (slope < 0.75 && vh > -1.5 && vh < 4.2 && n2 > 0.08) c.lerp(cJungle, Math.min(0.85, (n2 - 0.08) * 1.6) * mottle);
-          if (slope < 0.8 && vh > 0.4 && n3 > 0.02) c.lerp(cDry, Math.min(0.9, (n3 - 0.02) * 1.6) * (0.8 + 0.2 * (0.5 + 0.5 * nFine)));
+          if (slope < 0.8 && vh > -1.5 && n3 > 0.18) c.lerp(cDry, Math.min(0.9, (n3 - 0.18) * 2.2));
           /* 高度过渡：阈值被噪声扰动，边缘呈自然破碎状 */
           var hiEdge = 4.2 + n1 * 1.3;
           if (vh > hiEdge) c.lerp(cHigh, Math.min(1, (vh - hiEdge) / 4));
@@ -66,10 +66,12 @@
           /* 坡面岩石：深浅岩色斑驳 + 淡淡层理（按高度的微明暗带） */
           var rk = sstep(0.85, 1.9, slope);
           if (rk > 0) {
-            cRockMix.copy(cRockDark).lerp(cRock, 0.5 + 0.5 * n2);
             var strataRaw = Math.sin(vh * 2.6 + n1 * 0.8);
-            var strata = 1 + 0.38 * Math.sign(strataRaw) * Math.pow(Math.abs(strataRaw), 0.6);
-            cRockMix.r *= strata; cRockMix.g *= strata; cRockMix.b *= strata;
+            var strataSh = Math.sign(strataRaw) * Math.pow(Math.abs(strataRaw), 0.6);
+            var bandMix = Math.max(0, Math.min(1, 0.5 + 0.55 * strataSh));
+            cRockMix.copy(cRockDark).lerp(cRock, bandMix * 0.85 + (0.5 + 0.5 * n2) * 0.15);
+            var strataMul = 1 + 0.15 * strataSh;
+            cRockMix.r *= strataMul; cRockMix.g *= strataMul; cRockMix.b *= strataMul;
             c.lerp(cRockMix, rk);
           }
           /* 河岸湿痕（三轮加强）：近黑深褐、满强度核心带加宽紧贴水位线（水面 y=-3.6），一眼可辨的岸线条带；仍须最后叠加防被岩石着色盖掉 */
