@@ -239,6 +239,7 @@
     m.bHomeT = m.team === 'blue' ? 0.03 + slotIdx * 0.045 : 0.97 - slotIdx * 0.045;
     m.t = m.bHomeT;
     m.g.visible = true; m.g.rotation.x = 0; m.g.scale.setScalar(1);
+    if (m.sprMat) m.sprMat.rotation = 0;
   }
   btnBattle.addEventListener('click', function(){
     battleOn = !battleOn;
@@ -258,6 +259,7 @@
       window.__battleTick = null;
       minions.forEach(function(m){
         m.g.visible = true; m.g.rotation.x = 0; m.g.scale.setScalar(1);
+        if (m.sprMat) m.sprMat.rotation = 0;
       });
       gameToast('兵线对战结束 · 蓝 ' + kills.blue + ' : ' + kills.red + ' 红');
     }
@@ -274,11 +276,13 @@
           m.bDying += dt;
           var dk = Math.min(1, m.bDying / 0.35);
           m.g.rotation.x = -Math.PI / 2 * dk;
+          if (m.sprMat) m.sprMat.rotation = -Math.PI / 2 * dk * (m.team === 'blue' ? 1 : -1); /* 立绘版死亡倒地：精灵在画面内倒转 */
           if (m.bDying > 0.6) m.g.position.y -= dt * 2.4;
           if (m.bDying > 1.15) { m.g.visible = false; m.bDying = 0; }
         } else if (now >= m.bRespawnAt) {
           m.bHp = 30; m.bDead = false; m.t = m.bHomeT;
           m.g.visible = true; m.g.rotation.x = 0; m.g.scale.setScalar(1);
+          if (m.sprMat) m.sprMat.rotation = 0;
         }
         continue;
       }

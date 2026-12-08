@@ -91,20 +91,38 @@
         world.add(g);
       }
 
-      /* ================= 兵线小兵 ================= */
+      /* ================= 兵线小兵（V4.3：2.5D 立绘版） ================= */
       var minions = [];
-      function buildMinion(team, lane, offset){
+      var MINION_ART = {
+        blue: { melee: { key: 'minionBlueMelee', ratio: 0.688 }, ranged: { key: 'minionBlueRanged', ratio: 0.529 } },
+        red: { melee: { key: 'minionRedMelee', ratio: 0.635 }, ranged: { key: 'minionRedRanged', ratio: 0.510 } }
+      };
+      var _minionTex = {};
+      function minionTex(key){
+        if (!_minionTex[key]) {
+          var t = new THREE.TextureLoader().load(window.BOSS_ART[key]);
+          t.colorSpace = THREE.SRGBColorSpace;
+          _minionTex[key] = t;
+        }
+        return _minionTex[key];
+      }
+      function buildMinion(team, lane, offset, kind){
         var g = new THREE.Group();
-        var mat = team === 'blue' ? MAT.blueTeam : MAT.redTeam;
-        var body = new THREE.Mesh(new THREE.CapsuleGeometry(0.85, 1.1, 3, 8), mat);
-        body.position.y = 1.7; body.castShadow = true; g.add(body);
-        var helm = new THREE.Mesh(new THREE.ConeGeometry(0.95, 1.1, 6), MAT.gold);
-        helm.position.y = 3.3; g.add(helm);
+        var def = MINION_ART[team][kind];
+        var mat = new THREE.SpriteMaterial({ map: minionTex(def.key), transparent: true, alphaTest: 0.05 });
+        var spr = new THREE.Sprite(mat);
+        spr.center.set(0.5, 0);
+        var H = 4.1;
+        spr.scale.set(H * def.ratio, H, 1);
+        g.add(spr);
+        var ao = new THREE.Mesh(new THREE.CircleGeometry(1.5, 16),
+          new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.26, depthWrite: false }));
+        ao.rotation.x = -Math.PI / 2; ao.position.y = 0.07; g.add(ao);
         world.add(g);
-        minions.push({ g: g, team: team, lane: lane, t: offset });
+        minions.push({ g: g, team: team, lane: lane, t: offset, sprMat: mat });
         return g;
       }
       ['top', 'mid', 'bottom'].forEach(function(lane){
-        for (var i = 0; i < 3; i++) buildMinion('blue', lane, i * 0.055);
-        for (var j = 0; j < 3; j++) buildMinion('red', lane, 1 - j * 0.055);
+        for (var i = 0; i < 3; i++) buildMinion('blue', lane, i * 0.055, i === 2 ? 'ranged' : 'melee');
+        for (var j = 0; j < 3; j++) buildMinion('red', lane, 1 - j * 0.055, j === 2 ? 'ranged' : 'melee');
       });
