@@ -335,7 +335,7 @@
     TOUR_STOPS.forEach(function(l, i){
       var ring = new THREE.Mesh(
         new THREE.TorusGeometry(9, 0.5, 8, 40),
-        new THREE.MeshBasicMaterial({ color: 0x8fa3b8, transparent: true, opacity: 0.3, depthWrite: false })
+        new THREE.MeshBasicMaterial({ color: 0x8fa3b8, transparent: true, opacity: 0.45, depthWrite: false })
       );
       ring.rotation.x = Math.PI / 2;
       ring.position.set(l.pos.x, terrainH(l.pos.x, l.pos.y) + 7, l.pos.y);
