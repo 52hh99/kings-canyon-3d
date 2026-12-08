@@ -198,7 +198,7 @@
             document.getElementById('loader').classList.add('done');
           }
         } catch (err) {
-          showErr(err && err.message || String(err));
+          showErr((err && err.message || String(err)) + '\n' + (err && err.stack || ''));
         }
       }
       /* 阶段五：性能徽章——地址带 ?perf=1 时显示（帧率/像素比/阴影档/draw call），供安卓真机长测自查，平时不出现 */
