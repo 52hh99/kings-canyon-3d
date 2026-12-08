@@ -21,7 +21,7 @@
         /* 大型野怪本体（V4.1）：主宰=龙形、暴君=凶兽形，不再共用魔像模子；静态件按材质合并，核心保留独立动画 */
         var beast = new THREE.Group();
         var beastMat = std(bodyColor, 0.85, 0);
-        var bodyParts = [], glowParts = [], darkParts = [];
+        var bodyParts = [], glowParts = [], darkParts = [], eyeParts = [];
         var corePos;
         if (kind === 'dragon') {
           /* 主宰·龙形：长身、扬颈龙头、后掠双角、背列水晶棘刺、收翼、长尾 */
@@ -59,21 +59,21 @@
           bodyParts.push(Kit.part(Kit.box(3.4, 1.9, 3.0), 0, 4.5, -9.6));
           bodyParts.push(Kit.part(Kit.box(2.9, 0.8, 2.6), 0, 3.5, -9.3));
           bodyParts.push(Kit.part(Kit.cone(1.1, 3.6, 6), 0, 4.6, 6.4, { rx: 1.2 }));
-          glowParts.push(Kit.part(Kit.gem(0.5), 1.25, 5.6, -9.2));
-          glowParts.push(Kit.part(Kit.gem(0.5), -1.25, 5.6, -9.2));
+          eyeParts.push(Kit.part(Kit.gem(0.62), 1.25, 5.6, -9.35));
+          eyeParts.push(Kit.part(Kit.gem(0.62), -1.25, 5.6, -9.35));
           glowParts.push(Kit.part(Kit.cone(0.6, 2.2, 5), 0, 9.0, 0.6));
           glowParts.push(Kit.part(Kit.cone(0.55, 2.0, 5), 0, 8.8, 3.2));
           darkParts.push(Kit.part(Kit.box(3.4, 0.9, 1.5), 0, 6.3, -8.6, { rx: 0.35 }));
-          darkParts.push(Kit.part(Kit.cone(0.42, 1.7, 5), 1.1, 3.6, -10.6, { rx: Math.PI }));
-          darkParts.push(Kit.part(Kit.cone(0.42, 1.7, 5), -1.1, 3.6, -10.6, { rx: Math.PI }));
-          darkParts.push(Kit.part(Kit.cone(0.3, 1.2, 5), 1.2, 3.6, -10.2));
-          darkParts.push(Kit.part(Kit.cone(0.3, 1.2, 5), -1.2, 3.6, -10.2));
+          darkParts.push(Kit.part(Kit.cone(0.5, 2.3, 5), 1.05, 3.2, -11.0, { rx: Math.PI }));
+          darkParts.push(Kit.part(Kit.cone(0.5, 2.3, 5), -1.05, 3.2, -11.0, { rx: Math.PI }));
+          darkParts.push(Kit.part(Kit.cone(0.36, 1.6, 5), 1.45, 3.7, -10.9));
+          darkParts.push(Kit.part(Kit.cone(0.36, 1.6, 5), -1.45, 3.7, -10.9));
           darkParts.push(Kit.part(Kit.cone(0.85, 3.4, 6), 3.3, 6.2, -7.6, { rz: -1.15, rx: -0.35 }));
           darkParts.push(Kit.part(Kit.cone(0.85, 3.4, 6), -3.3, 6.2, -7.6, { rz: 1.15, rx: -0.35 }));
-          darkParts.push(Kit.part(Kit.box(4.6, 0.7, 2.6), 0, 8.3, -0.8, { rx: 0.15 }));
-          darkParts.push(Kit.part(Kit.box(4.2, 0.7, 2.4), 0, 8.5, 1.9, { rx: 0.05 }));
-          darkParts.push(Kit.part(Kit.box(3.6, 0.65, 2.2), 0, 8.0, 4.4, { rx: -0.15 }));
-          darkParts.push(Kit.part(Kit.rock(1.15), 0, 5.2, 8.6));
+          darkParts.push(Kit.part(Kit.box(4.6, 0.7, 2.6), 0, 8.05, -0.8, { rx: 0.15 }));
+          darkParts.push(Kit.part(Kit.box(4.2, 0.7, 2.4), 0, 8.25, 1.9, { rx: 0.05 }));
+          darkParts.push(Kit.part(Kit.box(3.6, 0.65, 2.2), 0, 7.75, 4.4, { rx: -0.15 }));
+          darkParts.push(Kit.part(Kit.rock(1.15), 0, 5.0, 8.0));
           [-1, 1].forEach(function(s){
             bodyParts.push(Kit.part(Kit.ball(2.0), s * 3.2, 4.4, -3.0));
             bodyParts.push(Kit.part(Kit.ball(1.7), s * 3.3, 4.0, 3.2));
@@ -85,6 +85,7 @@
         beast.add(Kit.mesh(bodyParts, beastMat, true, false));
         beast.add(Kit.mesh(glowParts, glowMat, false, false));
         beast.add(Kit.mesh(darkParts, MAT.stoneDark, true, false));
+        if (eyeParts.length) beast.add(Kit.mesh(eyeParts, new THREE.MeshStandardMaterial({ color: 0xff7a1a, emissive: 0xff6a00, emissiveIntensity: 2.4, roughness: 0.4, flatShading: true }), false, false));
         var core = new THREE.Mesh(new THREE.OctahedronGeometry(1.5), glowMat);
         core.position.set(corePos.x, corePos.y, corePos.z); beast.add(core);
         animCrystals.push({ mesh: core, baseY: corePos.y, phase: Math.random() * 6 });
