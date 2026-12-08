@@ -38,13 +38,13 @@
 
       var BUFFS = [
         { id: 'buff-blue-b', name: '蓝方 · 蓝 BUFF', tag: '野区营地', team: 'blue', color: 0x4f9dff, pos: new THREE.Vector2(-46, 12), kind: 'blue',
-          desc: '蓝方野区的蔚蓝石像营地。击杀后获得蓝 BUFF：大幅缩短技能冷却并加快回蓝，法师和打野开局的第一个目标。' },
+          desc: '蓝方野区的黄色小胖营地。击杀后获得蓝 BUFF：大幅缩短技能冷却并加快回蓝，法师和打野开局的第一个目标。' },
         { id: 'buff-blue-r', name: '蓝方 · 红 BUFF', tag: '野区营地', team: 'blue', color: 0xff5f52, pos: new THREE.Vector2(-12, 46), kind: 'red',
-          desc: '蓝方野区的绯红石像营地。击杀后获得红 BUFF：普攻附带减速与真实灼伤，射手和打野黏人抓单的利器。' },
+          desc: '蓝方野区的黄衣女孩营地。击杀后获得红 BUFF：普攻附带减速与真实灼伤，射手和打野黏人抓单的利器。' },
         { id: 'buff-red-b', name: '红方 · 蓝 BUFF', tag: '野区营地', team: 'red', color: 0x4f9dff, pos: new THREE.Vector2(46, -12), kind: 'blue',
-          desc: '红方野区的蔚蓝石像营地。击杀后获得蓝 BUFF：大幅缩短技能冷却并加快回蓝，法师和打野开局的第一个目标。' },
+          desc: '红方野区的黄色小胖营地。击杀后获得蓝 BUFF：大幅缩短技能冷却并加快回蓝，法师和打野开局的第一个目标。' },
         { id: 'buff-red-r', name: '红方 · 红 BUFF', tag: '野区营地', team: 'red', color: 0xff5f52, pos: new THREE.Vector2(12, -46), kind: 'red',
-          desc: '红方野区的绯红石像营地。击杀后获得红 BUFF：普攻附带减速与真实灼伤，射手和打野黏人抓单的利器。' }
+          desc: '红方野区的黄衣女孩营地。击杀后获得红 BUFF：普攻附带减速与真实灼伤，射手和打野黏人抓单的利器。' }
       ];
       BUFFS.forEach(function(b){ addLoc(Object.assign({ focusY: 4, camDist: 36, major: true }, b)); });
 
