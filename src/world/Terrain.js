@@ -40,7 +40,7 @@
         var cGrass = new THREE.Color(0x59853f), cGrass2 = new THREE.Color(0x74a24e);
         var cJungle = new THREE.Color(0x40642c), cDry = new THREE.Color(0x8f9c4e);
         var cRock = new THREE.Color(0x7d786d), cRockDark = new THREE.Color(0x4e4940), cSand = new THREE.Color(0x9a8a68);
-        var cWet = new THREE.Color(0x57492f), cHigh = new THREE.Color(0x86ac5e);
+        var cWet = new THREE.Color(0x3d2f1c), cHigh = new THREE.Color(0x86ac5e);
         var c = new THREE.Color(), cRockMix = new THREE.Color();
         /* 写实化：双层值噪声做斑块与边缘破碎，避免等高线式色带 */
         function vnoise(x, z){ return Math.sin(x * 0.115 + Math.sin(z * 0.131) * 1.7) * Math.cos(z * 0.093 + Math.sin(x * 0.071) * 1.3); }
@@ -53,9 +53,11 @@
           var grain = 0.5 + 0.5 * Math.sin(vx * 12.9898 + vz * 78.233);
           /* 草地基底：大斑块色差 + 细颗粒 */
           c.copy(cGrass).lerp(cGrass2, 0.5 + 0.5 * n1).lerp(cGrass2, grain * 0.28);
-          /* 植被过渡（加强版）：野区深绿斑块与向阳枯黄斑块，门槛放低、浓度拉高，确保近景可见 */
-          if (slope < 0.75 && vh > -1.5 && vh < 4.2 && n2 > 0.08) c.lerp(cJungle, Math.min(0.8, (n2 - 0.08) * 1.5));
-          if (slope < 0.8 && vh > 0.4 && n3 > 0.12) c.lerp(cDry, Math.min(0.65, (n3 - 0.12) * 1.2));
+          /* 植被过渡（二次加强）：斑块内部叠高频细噪声调制，近景呈细密斑驳纹理而非整片平涂 */
+          var nFine = vnoise(vx * 2.3 + 11, vz * 2.3 - 7);
+          var mottle = 0.72 + 0.5 * (0.5 + 0.5 * nFine);
+          if (slope < 0.75 && vh > -1.5 && vh < 4.2 && n2 > 0.08) c.lerp(cJungle, Math.min(0.85, (n2 - 0.08) * 1.6) * mottle);
+          if (slope < 0.8 && vh > 0.4 && n3 > 0.12) c.lerp(cDry, Math.min(0.7, (n3 - 0.12) * 1.3) * (1.1 - 0.4 * mottle));
           /* 高度过渡：阈值被噪声扰动，边缘呈自然破碎状 */
           var hiEdge = 4.2 + n1 * 1.3;
           if (vh > hiEdge) c.lerp(cHigh, Math.min(1, (vh - hiEdge) / 4));
@@ -65,13 +67,14 @@
           var rk = sstep(0.85, 1.9, slope);
           if (rk > 0) {
             cRockMix.copy(cRockDark).lerp(cRock, 0.5 + 0.5 * n2);
-            var strata = 1 + 0.17 * Math.sin(vh * 1.5 + n1 * 2.2);
+            var strataRaw = Math.sin(vh * 1.15 + n1 * 2.2);
+            var strata = 1 + 0.30 * Math.sign(strataRaw) * Math.pow(Math.abs(strataRaw), 0.6);
             cRockMix.r *= strata; cRockMix.g *= strata; cRockMix.b *= strata;
             c.lerp(cRockMix, rk);
           }
-          /* 河岸湿痕（修复版）：必须最后叠加——此前湿痕先画、被陡坡岩石着色（权重 100%）整段盖掉 */
-          var wetK = 1 - sstep(1.7, 3.4, Math.abs(vh + 3.55));
-          if (wetK > 0) c.lerp(cWet, wetK * 0.85);
+          /* 河岸湿痕（二次加强）：带宽收窄、颜色加深、边缘加噪声破碎；仍须最后叠加防被岩石着色盖掉 */
+          var wetK = (1 - sstep(0.8, 1.9, Math.abs(vh + 3.55))) * (0.82 + 0.3 * (0.5 + 0.5 * n1));
+          if (wetK > 0) c.lerp(cWet, Math.min(1, wetK) * 0.92);
           colors[vi * 3] = c.r; colors[vi * 3 + 1] = c.g; colors[vi * 3 + 2] = c.b;
         }
         groundGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
