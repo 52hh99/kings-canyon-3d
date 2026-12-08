@@ -70,7 +70,7 @@
             c.lerp(cRockMix, rk);
           }
           /* 河岸湿痕（三轮加强）：近黑深褐、满强度核心带加宽紧贴水位线（水面 y=-3.6），一眼可辨的岸线条带；仍须最后叠加防被岩石着色盖掉 */
-          var wetK = (1 - sstep(0.65, 1.45, Math.abs(vh + 3.55))) * (0.9 + 0.25 * (0.5 + 0.5 * n1));
+          var wetK = (1 - sstep(0.45, 1.0, Math.abs(vh + 3.55))) * (0.9 + 0.25 * (0.5 + 0.5 * n1));
           if (wetK > 0) c.lerp(cWet, Math.min(1, wetK));
           colors[vi * 3] = c.r; colors[vi * 3 + 1] = c.g; colors[vi * 3 + 2] = c.b;
         }
@@ -89,7 +89,9 @@
           .replace('#include <common>', '#include <common>\nvarying vec3 vStrataWP;\nvarying vec3 vStrataN;')
           .replace('#include <color_fragment>', '#include <color_fragment>\n' +
           '{\n' +
-          '  float strataSteep = smoothstep(0.22, 0.5, 1.0 - normalize(vStrataN).y);\n' +
+          '  float strataSlope = 1.0 - normalize(vStrataN).y;\n' +
+          '  float strataSteep = smoothstep(0.22, 0.5, strataSlope);\n' +
+          '  float strataBankSteep = smoothstep(0.03, 0.12, strataSlope);\n' +
           '  vec3 strataC = diffuseColor.rgb;\n' +
           '  float strataMx = max(strataC.r, max(strataC.g, strataC.b));\n' +
           '  float strataMn = min(strataC.r, min(strataC.g, strataC.b));\n' +
@@ -101,11 +103,11 @@
           '  float strataBankRock = smoothstep(0.34, 0.5, strataGrey);\n' +
           '  float strataBandB = smoothstep(-0.08, 0.08, sin((vStrataWP.y + strataWarp) * 3.0)) * 2.0 - 1.0;\n' +
           '  float strataBand = mix(strataBandW, strataBandB, strataBank);\n' +
-          '  float strataM = strataSteep * max(strataRock, strataBank * strataBankRock);\n' +
-          '  diffuseColor.rgb = strataC * (1.0 + strataBand * 0.42 * strataM) + strataBand * 0.13 * strataSteep * strataBank * strataBankRock;\n' +
+          '  float strataM = max(strataSteep * strataRock, strataBankSteep * strataBank * strataBankRock);\n' +
+          '  diffuseColor.rgb = strataC * (1.0 + strataBand * 0.42 * strataM) + strataBand * 0.13 * strataBankSteep * strataBank * strataBankRock;\n' +
           '}\n');
       };
-      groundMat.customProgramCacheKey = function(){ return 'kc-strata-v3'; };
+      groundMat.customProgramCacheKey = function(){ return 'kc-strata-v4'; };
       var ground = new THREE.Mesh(groundGeo, groundMat);
       ground.receiveShadow = true;
       world.add(ground);
