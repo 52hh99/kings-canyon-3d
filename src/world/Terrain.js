@@ -63,15 +63,10 @@
           if (vh > hiEdge) c.lerp(cHigh, Math.min(1, (vh - hiEdge) / 4));
           var sandEdge = -2.2 + n1 * 1.0;
           if (vh < sandEdge) c.lerp(cSand, Math.min(1, (sandEdge - vh) / 4));
-          /* 坡面岩石：深浅岩色斑驳 + 淡淡层理（按高度的微明暗带） */
+          /* 坡面岩石：深浅岩色斑驳（层理改由片元着色器按世界高度逐像素生成，见下方 groundMat.onBeforeCompile） */
           var rk = sstep(0.85, 1.9, slope);
           if (rk > 0) {
-            var strataRaw = Math.sin(vh * 2.6 + n1 * 0.8);
-            var strataSh = Math.sign(strataRaw) * Math.pow(Math.abs(strataRaw), 0.6);
-            var bandMix = Math.max(0, Math.min(1, 0.5 + 0.55 * strataSh));
-            cRockMix.copy(cRockDark).lerp(cRock, bandMix * 0.85 + (0.5 + 0.5 * n2) * 0.15);
-            var strataMul = 1 + 0.15 * strataSh;
-            cRockMix.r *= strataMul; cRockMix.g *= strataMul; cRockMix.b *= strataMul;
+            cRockMix.copy(cRockDark).lerp(cRock, 0.5 + 0.5 * n2);
             c.lerp(cRockMix, rk);
           }
           /* 河岸湿痕（三轮加强）：近黑深褐、满强度核心带加宽紧贴水位线（水面 y=-3.6），一眼可辨的岸线条带；仍须最后叠加防被岩石着色盖掉 */
@@ -82,7 +77,31 @@
         groundGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
         groundGeo.computeVertexNormals();
       })();
-      var ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ map: noiseTex(30, 40), bumpMap: BUMP_GROUND, bumpScale: 0.4, vertexColors: true, roughness: 1, metalness: 0 }));
+      var groundMat = new THREE.MeshStandardMaterial({ map: noiseTex(30, 40), bumpMap: BUMP_GROUND, bumpScale: 0.4, vertexColors: true, roughness: 1, metalness: 0 });
+      /* 五轮方案B：岩石层理改由片元着色器按世界高度逐像素生成——带子水平、边缘锐利，不受地形网格密度影响；
+         仅作用于陡坡（法线水平分量大）上的低饱和岩石色区域，草地、枯黄斑块、河岸湿痕都不受影响 */
+      groundMat.onBeforeCompile = function(shader){
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vStrataWP;\nvarying vec3 vStrataN;')
+          .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvStrataN = normalize(mat3(modelMatrix) * objectNormal);')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvStrataWP = (modelMatrix * vec4(position, 1.0)).xyz;');
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vStrataWP;\nvarying vec3 vStrataN;')
+          .replace('#include <color_fragment>', '#include <color_fragment>\n' +
+          '{\n' +
+          '  float strataSteep = smoothstep(0.22, 0.5, 1.0 - normalize(vStrataN).y);\n' +
+          '  vec3 strataC = diffuseColor.rgb;\n' +
+          '  float strataMx = max(strataC.r, max(strataC.g, strataC.b));\n' +
+          '  float strataMn = min(strataC.r, min(strataC.g, strataC.b));\n' +
+          '  float strataGrey = 1.0 - clamp((strataMx - strataMn) / max(strataMx, 0.001), 0.0, 1.0);\n' +
+          '  float strataRock = smoothstep(0.55, 0.8, strataGrey);\n' +
+          '  float strataWarp = sin(vStrataWP.x * 0.045 + vStrataWP.z * 0.06) * 0.7 + sin(vStrataWP.z * 0.11) * 0.3;\n' +
+          '  float strataBand = smoothstep(-0.25, 0.25, sin((vStrataWP.y + strataWarp) * 2.6)) * 2.0 - 1.0;\n' +
+          '  diffuseColor.rgb = strataC * (1.0 + strataBand * 0.34 * strataSteep * strataRock);\n' +
+          '}\n');
+      };
+      groundMat.customProgramCacheKey = function(){ return 'kc-strata-v1'; };
+      var ground = new THREE.Mesh(groundGeo, groundMat);
       ground.receiveShadow = true;
       world.add(ground);
       /* 台座之外的远景地面与山影 */
