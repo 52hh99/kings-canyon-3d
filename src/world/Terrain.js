@@ -70,7 +70,7 @@
             c.lerp(cRockMix, rk);
           }
           /* 河岸湿痕（三轮加强）：近黑深褐、满强度核心带加宽紧贴水位线（水面 y=-3.6），一眼可辨的岸线条带；仍须最后叠加防被岩石着色盖掉 */
-          var wetK = (1 - sstep(1.3, 2.6, Math.abs(vh + 3.55))) * (0.9 + 0.25 * (0.5 + 0.5 * n1));
+          var wetK = (1 - sstep(0.65, 1.45, Math.abs(vh + 3.55))) * (0.9 + 0.25 * (0.5 + 0.5 * n1));
           if (wetK > 0) c.lerp(cWet, Math.min(1, wetK));
           colors[vi * 3] = c.r; colors[vi * 3 + 1] = c.g; colors[vi * 3 + 2] = c.b;
         }
@@ -96,11 +96,16 @@
           '  float strataGrey = 1.0 - clamp((strataMx - strataMn) / max(strataMx, 0.001), 0.0, 1.0);\n' +
           '  float strataRock = smoothstep(0.55, 0.8, strataGrey);\n' +
           '  float strataWarp = sin(vStrataWP.x * 0.045 + vStrataWP.z * 0.06) * 0.25 + sin(vStrataWP.z * 0.11) * 0.12;\n' +
-          '  float strataBand = smoothstep(-0.08, 0.08, sin((vStrataWP.y + strataWarp) * 1.55)) * 2.0 - 1.0;\n' +
-          '  diffuseColor.rgb = strataC * (1.0 + strataBand * 0.42 * strataSteep * strataRock);\n' +
+          '  float strataBandW = smoothstep(-0.08, 0.08, sin((vStrataWP.y + strataWarp) * 1.55)) * 2.0 - 1.0;\n' +
+          '  float strataBank = smoothstep(-6.0, -4.6, vStrataWP.y) * (1.0 - smoothstep(-1.4, -0.2, vStrataWP.y));\n' +
+          '  float strataBankRock = smoothstep(0.34, 0.5, strataGrey);\n' +
+          '  float strataBandB = smoothstep(-0.08, 0.08, sin((vStrataWP.y + strataWarp) * 3.0)) * 2.0 - 1.0;\n' +
+          '  float strataBand = mix(strataBandW, strataBandB, strataBank);\n' +
+          '  float strataM = strataSteep * max(strataRock, strataBank * strataBankRock);\n' +
+          '  diffuseColor.rgb = strataC * (1.0 + strataBand * 0.42 * strataM) + strataBand * 0.13 * strataSteep * strataBank * strataBankRock;\n' +
           '}\n');
       };
-      groundMat.customProgramCacheKey = function(){ return 'kc-strata-v2'; };
+      groundMat.customProgramCacheKey = function(){ return 'kc-strata-v3'; };
       var ground = new THREE.Mesh(groundGeo, groundMat);
       ground.receiveShadow = true;
       world.add(ground);
