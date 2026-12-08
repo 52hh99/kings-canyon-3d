@@ -95,12 +95,12 @@
           '  float strataMn = min(strataC.r, min(strataC.g, strataC.b));\n' +
           '  float strataGrey = 1.0 - clamp((strataMx - strataMn) / max(strataMx, 0.001), 0.0, 1.0);\n' +
           '  float strataRock = smoothstep(0.55, 0.8, strataGrey);\n' +
-          '  float strataWarp = sin(vStrataWP.x * 0.045 + vStrataWP.z * 0.06) * 0.7 + sin(vStrataWP.z * 0.11) * 0.3;\n' +
-          '  float strataBand = smoothstep(-0.25, 0.25, sin((vStrataWP.y + strataWarp) * 2.6)) * 2.0 - 1.0;\n' +
-          '  diffuseColor.rgb = strataC * (1.0 + strataBand * 0.34 * strataSteep * strataRock);\n' +
+          '  float strataWarp = sin(vStrataWP.x * 0.045 + vStrataWP.z * 0.06) * 0.25 + sin(vStrataWP.z * 0.11) * 0.12;\n' +
+          '  float strataBand = smoothstep(-0.08, 0.08, sin((vStrataWP.y + strataWarp) * 1.55)) * 2.0 - 1.0;\n' +
+          '  diffuseColor.rgb = strataC * (1.0 + strataBand * 0.42 * strataSteep * strataRock);\n' +
           '}\n');
       };
-      groundMat.customProgramCacheKey = function(){ return 'kc-strata-v1'; };
+      groundMat.customProgramCacheKey = function(){ return 'kc-strata-v2'; };
       var ground = new THREE.Mesh(groundGeo, groundMat);
       ground.receiveShadow = true;
       world.add(ground);
