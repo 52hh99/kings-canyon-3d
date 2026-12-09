@@ -138,6 +138,13 @@
             sg2.g.rotation.z = Math.sin(t * 1.4 + sg2.phase) * 0.03;
             sg2.g.rotation.x = Math.cos(t * 1.1 + sg2.phase) * 0.02;
           }
+          for (var af2 = 0; af2 < animFrames.length; af2++) { /* V4.6：逐帧精灵乒乓循环（12fps） */
+            var afr = animFrames[af2];
+            var per = afr.frames.length * 2 - 2;
+            var idx = Math.floor((t + afr.phase) * 12) % per;
+            if (idx >= afr.frames.length) idx = per - idx;
+            if (afr.cur !== idx) { afr.cur = idx; afr.mat.map = afr.frames[idx]; afr.mat.needsUpdate = true; }
+          }
           for (var fl = 0; fl < animFlags.length; fl++) {
             animFlags[fl].mesh.rotation.y = Math.sin(t * 2.3 + animFlags[fl].phase) * 0.38;
           }

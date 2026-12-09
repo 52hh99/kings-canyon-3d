@@ -24,6 +24,7 @@
       var animSpin = [];  /* v3.0：旋转件（水晶符文环） */
       var animFlags = []; /* v3.0：塔顶旗帜 */
       var animSways = []; /* v3.0：草丛轻摆 */
+      var animFrames = []; /* V4.6：逐帧动画精灵（红 BUFF 女孩视频帧条） */
       function buildCrystal(team, pos2){
         var g = new THREE.Group();
         var isBlue = team === 'blue';

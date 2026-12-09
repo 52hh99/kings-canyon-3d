@@ -78,12 +78,32 @@
         /* V4.2：石像本体改 2.5D 立绘（蓝/红魔像广告牌精灵）；图腾柱基座保留 3D 件，头顶宝石与营地水晶照旧 */
         var darkMesh = Kit.mesh([ Kit.part(Kit.box(1.3, 3.2, 1.3), -5.6, 1.6, -3.4) ], MAT.stoneDark, true, false);
         g.add(darkMesh);
-        var gtex = new THREE.TextureLoader().load(window.BOSS_ART[b.kind === 'blue' ? 'blue' : 'red']);
-        gtex.colorSpace = THREE.SRGBColorSpace;
-        var gspr = new THREE.Sprite(new THREE.SpriteMaterial({ map: gtex, transparent: true, alphaTest: 0.05 }));
-        gspr.center.set(0.5, 0);
-        var gH = b.kind === 'blue' ? 9.2 : 9.4; /* V4.3：蓝/红 BUFF 本体换成用户供图抠图立绘（蓝=黄色小胖 0.93；红=黄衣女孩，2026-12-09 换成用户 WhatsApp 视频帧的全身版 0.611） */
-        gspr.scale.set(gH * (b.kind === 'blue' ? 0.93 : 0.611), gH, 1);
+        var gH = b.kind === 'blue' ? 9.2 : 9.4; /* V4.3：蓝/红 BUFF 本体换成用户供图抠图立绘（蓝=黄色小胖 0.93；红=黄衣女孩全身版） */
+        var gspr;
+        if (b.kind === 'red') {
+          /* V4.6：红 BUFF 女孩改逐帧动画——用户 WhatsApp 视频前段全身镜头逐帧抠图拼成帧条（8 帧），Engine 里乒乓循环播放，她会在营地里动起来 */
+          var atlas = new THREE.TextureLoader().load(window.BOSS_ART.redAnim);
+          atlas.colorSpace = THREE.SRGBColorSpace;
+          var NF = 8, frames = [];
+          for (var fi = 0; fi < NF; fi++) {
+            var ft = atlas.clone();
+            ft.repeat.set(1 / NF, 1);
+            ft.offset.set(fi / NF, 0);
+            ft.needsUpdate = true;
+            frames.push(ft);
+          }
+          var gmat = new THREE.SpriteMaterial({ map: frames[0], transparent: true, alphaTest: 0.05 });
+          gspr = new THREE.Sprite(gmat);
+          animFrames.push({ mat: gmat, frames: frames, phase: Math.random() * 2, cur: -1 });
+          gspr.center.set(0.5, 0);
+          gspr.scale.set(gH * 0.681, gH, 1);
+        } else {
+          var gtex = new THREE.TextureLoader().load(window.BOSS_ART.blue);
+          gtex.colorSpace = THREE.SRGBColorSpace;
+          gspr = new THREE.Sprite(new THREE.SpriteMaterial({ map: gtex, transparent: true, alphaTest: 0.05 }));
+          gspr.center.set(0.5, 0);
+          gspr.scale.set(gH * 0.93, gH, 1);
+        }
         golem.add(gspr);
         var gem = new THREE.Mesh(new THREE.OctahedronGeometry(1.35), b.kind === 'blue' ? MAT.blueGlow : MAT.redGlow);
         gem.position.y = 12.4; golem.add(gem); /* V4.2：宝石抬高，不挡立绘的头 */
