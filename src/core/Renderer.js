@@ -5,7 +5,7 @@
       renderer.setPixelRatio(Math.min(DPR, PR_STEPS[prIdx]));
       renderer.setSize(window.innerWidth, window.innerHeight);
       renderer.shadowMap.enabled = shadowLevel > 0;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.type = THREE.PCFShadowMap; /* r186 已移除 PCFSoft，显式用 PCF 免控制台警告，效果与之前实际运行一致 */
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.15;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
