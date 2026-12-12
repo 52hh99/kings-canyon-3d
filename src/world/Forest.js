@@ -15,26 +15,51 @@
         }
         return true;
       }
-      /* 树木（V4.5）：改 2.5D 立绘——广告牌精灵；落点序列与原实例化版完全一致（同样的种子与抽数顺序，后面的岩石/草簇位置不变） */
+      /* 树木（V4.5 立绘，V4.7 实例化）：150 棵树合并为一个实例化广告牌，只占 1 次绘制调用
+         （原为 150 个独立 Sprite）；落点序列与之前完全一致（同样的种子与抽数顺序，
+         后面的岩石/草簇位置不变）。平面几何底部为锚点，着色器里把四边形对齐镜头，
+         效果与 Sprite 的中心 (0.5, 0) 一致；雾效、alphaTest、颜色空间保持不变。 */
       var TREE_N = 150;
       var dummy = new THREE.Object3D();
       var treeTex = new THREE.TextureLoader().load(window.BOSS_ART.tree);
       treeTex.colorSpace = THREE.SRGBColorSpace;
-      var treeSprMat = new THREE.SpriteMaterial({ map: treeTex, transparent: true, alphaTest: 0.05 });
+      var treeGeo = new THREE.PlaneGeometry(1, 1);
+      treeGeo.translate(0, 0.5, 0); /* 底部锚点：y 从 0 到 1 */
+      var treeScales = new Float32Array(TREE_N * 2);
+      treeGeo.setAttribute('aScale', new THREE.InstancedBufferAttribute(treeScales, 2));
+      var treeMat = new THREE.MeshBasicMaterial({ map: treeTex, transparent: true, alphaTest: 0.05, side: THREE.DoubleSide });
+      treeMat.onBeforeCompile = function(shader){
+        shader.vertexShader = 'attribute vec2 aScale;\n' + shader.vertexShader.replace(
+          '#include <project_vertex>',
+          [
+            'vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);',
+            'mvPosition.xy += position.xy * aScale;',
+            'gl_Position = projectionMatrix * mvPosition;'
+          ].join('\n')
+        );
+      };
+      var trees = new THREE.InstancedMesh(treeGeo, treeMat, TREE_N);
+      trees.frustumCulled = false; /* 实例遍布全图，单平面包围球会误剔除 */
       var placed = 0, guard = 0;
       while (placed < TREE_N && guard++ < 4000) {
         var tx = (rand() * 2 - 1) * (HALF - 4), tz = (rand() * 2 - 1) * (HALF - 4);
         if (!spotOK(tx, tz, 10.5, 13.5)) continue;
         var s = 0.75 + rand() * 0.8;
         rand(); /* 原版此处抽的是树干旋转角，立绘不需朝向，保留抽数维持序列一致 */
-        var tspr = new THREE.Sprite(treeSprMat);
-        tspr.center.set(0.5, 0);
         var tH = 9.8 * s;
-        tspr.scale.set(tH * 0.536, tH, 1);
-        tspr.position.set(tx, terrainH(tx, tz) - 0.35, tz);
-        world.add(tspr);
+        dummy.position.set(tx, terrainH(tx, tz) - 0.35, tz);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        trees.setMatrixAt(placed, dummy.matrix);
+        treeScales[placed * 2] = tH * 0.536;
+        treeScales[placed * 2 + 1] = tH;
         placed++;
       }
+      trees.count = placed;
+      trees.instanceMatrix.needsUpdate = true;
+      treeGeo.attributes.aScale.needsUpdate = true;
+      world.add(trees);
       seed = 987654321; /* 原版 refillCanopies 在此处重置种子，岩石/碎石/草簇的落点由此开始，保持不变 */
 
       /* 岩石：实例化 */

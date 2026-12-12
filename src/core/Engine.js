@@ -1,5 +1,5 @@
 /* Engine.js — 引导、错误捕获、设备分级与主循环（王者峡谷 3D V4.0 模块化） */
-      var APP_VERSION = '4.0.0';
+      var APP_VERSION = '4.7.0';
       console.log('王者峡谷 3D 交互版 v' + APP_VERSION);
       var errBox = document.getElementById('errBox');
       function showErr(msg){ errBox.style.display = 'block'; errBox.textContent = '出现问题：' + msg; }
