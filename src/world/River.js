@@ -26,13 +26,30 @@
       var riverUniforms = null;
       if (TIER !== 'low' && typeof SUN_DIR !== 'undefined') {
         try {
+          /* 用现有地形高度生成轻量深度纹理。与河面共用 UV，不新增网格或绘制调用。 */
+          var depthW = 256, depthH = 32;
+          var depthBytes = new Uint8Array(depthW * depthH);
+          var depthPoint = new THREE.Vector3();
+          river.updateMatrix();
+          for (var dy = 0; dy < depthH; dy++) {
+            for (var dx = 0; dx < depthW; dx++) {
+              depthPoint.set(((dx + 0.5) / depthW - 0.5) * riverLen,
+                             ((dy + 0.5) / depthH - 0.5) * 21, 0).applyMatrix4(river.matrix);
+              var waterDepth = depthPoint.y - terrainH(depthPoint.x, depthPoint.z);
+              depthBytes[dy * depthW + dx] = Math.round(255 * Math.max(0, Math.min(1, waterDepth / 4)));
+            }
+          }
+          var depthMap = new THREE.DataTexture(depthBytes, depthW, depthH, THREE.RedFormat);
+          depthMap.minFilter = depthMap.magFilter = THREE.LinearFilter;
+          depthMap.needsUpdate = true;
           riverUniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
             uTime: { value: 0 },
-            uDeep: { value: new THREE.Color(0x1d5f9e) },
-            uShallow: { value: new THREE.Color(0x6fc0ea) },
+            uDeep: { value: new THREE.Color(0x174c73) },
+            uShallow: { value: new THREE.Color(0x75c8bd) },
             uSunDir: { value: SUN_DIR.clone() },
             uSunColor: { value: new THREE.Color(0xffe9c4) }
           }]);
+          riverUniforms.uDepthMap = { value: depthMap };
           var waterMat = new THREE.ShaderMaterial({
             uniforms: riverUniforms,
             transparent: true,
@@ -55,6 +72,7 @@
             ].join('\n'),
             fragmentShader: [
               'uniform float uTime;',
+              'uniform sampler2D uDepthMap;',
               'uniform vec3 uDeep;',
               'uniform vec3 uShallow;',
               'uniform vec3 uSunDir;',
@@ -70,12 +88,17 @@
               '  vec3 V = normalize(cameraPosition - vWorld);',
               '  vec3 N = normalize(vec3(w1 * 0.14, 1.0, w2 * 0.14));',
               '  float fres = pow(1.0 - max(dot(V, N), 0.0), 2.0);',
-              '  vec3 col = mix(uDeep, uShallow, ripple * 0.45 + fres * 0.5);',
+              '  float depth = texture2D(uDepthMap, vUvW).r;',
+              '  float shallow = 1.0 - smoothstep(0.04, 0.83, depth);',
+              '  vec3 col = mix(uDeep, uShallow, shallow * 0.82 + ripple * 0.13);',
+              '  float foam = smoothstep(0.02, 0.06, depth) * (1.0 - smoothstep(0.13, 0.27, depth));',
+              '  foam *= smoothstep(0.63, 0.88, ripple);',
+              '  col += vec3(0.35, 0.52, 0.49) * foam * 0.34;',
               '  vec3 R = reflect(-normalize(uSunDir), N);',
               '  float spec = pow(max(dot(R, V), 0.0), 110.0) * 1.1;',
               '  col += uSunColor * spec;',
               '  col += vec3(0.75, 0.88, 1.0) * fres * 0.22;',
-              '  gl_FragColor = vec4(col, 0.94);',
+              '  gl_FragColor = vec4(col, mix(0.96, 0.80, shallow));',
               '#include <fog_fragment>',
               '}'
             ].join('\n')
