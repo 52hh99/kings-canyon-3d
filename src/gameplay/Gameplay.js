@@ -49,7 +49,9 @@
   function bossByKey(k){ for (var i = 0; i < bosses.length; i++) if (bosses[i].key === k) return bosses[i]; return null; }
 
   var huntOn = false, currentBoss = null;
-  var playerHp = 100, gold = parseInt(store('kc_gold') || '0', 10) || 0;
+  var PLAYER_MAX_HP = 100;
+  var BOSS_COUNTER_INTERVAL_MS = 2600;
+  var playerHp = PLAYER_MAX_HP, gold = parseInt(store('kc_gold') || '0', 10) || 0;
   var bossBar = $('bossBar'), bossName = $('bossName'), bossHpFill = $('bossHpFill'),
       playerHpFill = $('playerHpFill'), goldText = $('goldText'), bossHint = $('bossHint');
   function showBossBar(b){
@@ -62,7 +64,7 @@
   function updateBossBar(){
     if (!currentBoss) return;
     goldText.textContent = '金币 ' + gold;
-    playerHpFill.style.width = Math.max(0, playerHp) + '%';
+    playerHpFill.style.width = Math.max(0, playerHp / PLAYER_MAX_HP * 100) + '%';
     if (!currentBoss.alive) {
       bossHpFill.style.width = '0%';
       bossHint.textContent = Math.max(0, Math.ceil((currentBoss.respawnAt - performance.now()) / 1000)) + ' 秒后重生';
@@ -103,6 +105,8 @@
     var crit = Math.random() < 0.15;
     var dmg = Math.round((85 + Math.random() * 50) * (crit ? 1.8 : 1));
     b.hp -= dmg;
+    /* 交战开始时重置反击计时，给玩家完整的第一段输出窗口。 */
+    if (!b.engaged) b.lastAtkAt = now;
     b.engaged = true; b.regen = false;
     b.lastHitAt = now; b.flinch = 1;
     spawnDmgNum(b, dmg, crit);
@@ -113,6 +117,8 @@
   function killBoss(b){
     b.hp = 0; b.alive = false; b.engaged = false;
     b.deathT = 0; b.respawnAt = performance.now() + 30000;
+    /* 击杀后的恢复让下一场挑战不继承上一场的残血。 */
+    playerHp = PLAYER_MAX_HP;
     gold += b.reward; store('kc_gold', String(gold));
     spawnWave(b, 0xffc84f);
     gameToast('击杀' + b.name + '！+' + b.reward + ' 金币');
@@ -146,7 +152,7 @@
         if (now - b.lastHitAt > 6000) {
           b.engaged = false; b.regen = true;
           if (currentBoss === b) { updateBossBar(); }
-        } else if (now - b.lastAtkAt > 2400) {
+        } else if (now - b.lastAtkAt > BOSS_COUNTER_INTERVAL_MS) {
           b.lastAtkAt = now; b.lunge = 1;
           spawnWave(b, b.key === 'zhuzai' ? 0xb78bff : 0xffa63f);
           playerHp -= 8 + Math.round(Math.random() * 7);
@@ -154,7 +160,7 @@
           hf.style.opacity = '1';
           setTimeout(function(){ hf.style.opacity = '0'; }, 160);
           if (playerHp <= 0) {
-            playerHp = 100;
+            playerHp = PLAYER_MAX_HP;
             b.engaged = false; b.hp = b.maxHp;
             gameToast('你被' + b.name + '击退了！');
           }
