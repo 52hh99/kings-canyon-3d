@@ -24,6 +24,15 @@
       { key: 'zhuzai', locId: 'pit-zhuzai', name: '主宰', pit: PIT_ZHUZAI, maxHp: 1200, reward: 150, css: '' },
       { key: 'baojun', locId: 'pit-baojun', name: '暴君', pit: PIT_BAOJUN, maxHp: 900, reward: 100, css: 'baojun' }
     ];
+    if (typeof BUFFS !== 'undefined') BUFFS.forEach(function(camp){
+      var red = camp.kind === 'red';
+      defs.push({
+        key: camp.id, locId: camp.id, name: camp.name, pit: camp.pos, maxHp: red ? 440 : 360,
+        reward: red ? 45 : 35, css: red ? 'hunt-red' : 'hunt-blue', color: camp.color,
+        camp: true, radius: red ? 4.2 : 5.1, hitHeight: 10,
+        minDamage: red ? 5 : 4, maxDamage: red ? 8 : 7, respawnMs: 20000
+      });
+    });
     defs.forEach(function(d){
       var beast = null;
       for (var i = 0; i < animIdles.length; i++) {
@@ -31,19 +40,27 @@
         if (p && Math.abs(p.position.x - d.pit.x) < 0.6 && Math.abs(p.position.z - d.pit.y) < 0.6) { beast = animIdles[i].g; break; }
       }
       if (!beast) return;
+      var radius = d.radius || 10.5, hitHeight = d.hitHeight || 20;
       var proxy = new THREE.Mesh(
-        new THREE.CylinderGeometry(10.5, 10.5, 20, 10),
+        new THREE.CylinderGeometry(radius, radius, hitHeight, 10),
         new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
       );
-      proxy.position.set(d.pit.x, terrainH(d.pit.x, d.pit.y) + 9, d.pit.y);
+      proxy.position.set(d.pit.x, terrainH(d.pit.x, d.pit.y) + (d.camp ? hitHeight / 2 : 9), d.pit.y);
       proxy.userData.bossKey = d.key;
       world.add(proxy);
       bosses.push({
         key: d.key, locId: d.locId, name: d.name, pit: d.pit, g: beast, proxy: proxy,
         maxHp: d.maxHp, hp: d.maxHp, reward: d.reward, css: d.css,
+        camp: !!d.camp, minDamage: d.minDamage || 8, maxDamage: d.maxDamage || 15,
+        respawnMs: d.respawnMs || 30000,
+        color: d.color || (d.key === 'zhuzai' ? 0xb78bff : 0xffa63f),
         baseScale: beast.scale.x || 1, alive: true, respawnAt: 0, deathT: -1,
         engaged: false, lastHitAt: 0, lastAtkAt: 0, flinch: 0, lunge: 0, regen: false
       });
+      if (d.camp && typeof locById !== 'undefined' && locById[d.locId]) {
+        locById[d.locId].desc = '开启「打野怪」后，点营地里站着的野怪攻击。击败后得 ' +
+          d.reward + ' 金币并回满血，20 秒后重生。';
+      }
     });
   })();
   function bossByKey(k){ for (var i = 0; i < bosses.length; i++) if (bosses[i].key === k) return bosses[i]; return null; }
@@ -65,6 +82,7 @@
     if (!currentBoss) return;
     goldText.textContent = '金币 ' + gold;
     playerHpFill.style.width = Math.max(0, playerHp / PLAYER_MAX_HP * 100) + '%';
+    bossHpFill.style.background = currentBoss.camp ? '#' + currentBoss.color.toString(16).padStart(6, '0') : '';
     if (!currentBoss.alive) {
       bossHpFill.style.width = '0%';
       bossHint.textContent = Math.max(0, Math.ceil((currentBoss.respawnAt - performance.now()) / 1000)) + ' 秒后重生';
@@ -102,6 +120,10 @@
 
   function hitBoss(b){
     var now = performance.now();
+    /* 只让当前正在攻击的野怪反击，切换营地时不在远处叠加伤害。 */
+    bosses.forEach(function(other){
+      if (other !== b && other.engaged) { other.engaged = false; other.regen = true; }
+    });
     var crit = Math.random() < 0.15;
     var dmg = Math.round((85 + Math.random() * 50) * (crit ? 1.8 : 1));
     b.hp -= dmg;
@@ -116,7 +138,8 @@
   }
   function killBoss(b){
     b.hp = 0; b.alive = false; b.engaged = false;
-    b.deathT = 0; b.respawnAt = performance.now() + 30000;
+    b.deathT = 0; b.respawnAt = performance.now() + b.respawnMs;
+    if (b.camp) { b.g.visible = false; b.deathT = -1; }
     /* 击杀后的恢复让下一场挑战不继承上一场的残血。 */
     playerHp = PLAYER_MAX_HP;
     gold += b.reward; store('kc_gold', String(gold));
@@ -138,7 +161,8 @@
         if (now >= b.respawnAt) {
           b.alive = true; b.hp = b.maxHp; b.deathT = -1;
           b.g.rotation.x = 0; b.g.scale.setScalar(b.baseScale);
-          spawnWave(b, b.key === 'zhuzai' ? 0xb78bff : 0xffa63f);
+          b.g.visible = true;
+          spawnWave(b, b.color);
           gameToast(b.name + ' 已重生');
           if (currentBoss === b) updateBossBar();
         }
@@ -154,8 +178,8 @@
           if (currentBoss === b) { updateBossBar(); }
         } else if (now - b.lastAtkAt > BOSS_COUNTER_INTERVAL_MS) {
           b.lastAtkAt = now; b.lunge = 1;
-          spawnWave(b, b.key === 'zhuzai' ? 0xb78bff : 0xffa63f);
-          playerHp -= 8 + Math.round(Math.random() * 7);
+          spawnWave(b, b.color);
+          playerHp -= b.minDamage + Math.round(Math.random() * (b.maxDamage - b.minDamage));
           var hf = $('hurtFlash');
           hf.style.opacity = '1';
           setTimeout(function(){ hf.style.opacity = '0'; }, 160);
@@ -189,6 +213,7 @@
   }
 
   var btnHunt = $('btnHunt');
+  btnHunt.setAttribute('title', '开启后可点击红蓝 BUFF、主宰或暴君本体进行攻击');
   btnHunt.addEventListener('click', function(){
     huntOn = !huntOn;
     btnHunt.classList.toggle('on', huntOn);
@@ -204,7 +229,7 @@
         showBossBar(best);
         focusLocation(locById[best.locId]);
         gameToast('狩猎模式：点击' + best.name + '本体攻击！');
-      } else gameToast('两只野怪都在重生中，稍等一下');
+      } else gameToast('野怪都在重生中，稍等一下');
     } else {
       bosses.forEach(function(b){ if (b.engaged) { b.engaged = false; b.regen = true; } });
       hideBossBar();
